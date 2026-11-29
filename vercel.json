@@ -7,6 +7,11 @@
       "permanent": true
     },
     {
+      "source": "/scenarios.html",
+      "destination": "/scenarios",
+      "permanent": true
+    },
+    {
       "source": "/index.html",
       "destination": "/",
       "permanent": true
@@ -75,6 +80,10 @@
     {
       "source": "/business",
       "destination": "/business.html"
+    },
+    {
+      "source": "/scenarios",
+      "destination": "/scenarios.html"
     },
     {
       "source": "/transfer-check",
