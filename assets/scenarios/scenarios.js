@@ -15,6 +15,7 @@ let LANG = (() => {
   const q = new URLSearchParams(location.search).get('lang');
   if (q === 'ru' || q === 'en') return q;
   try { const s = localStorage.getItem('gf4u-lang'); if (s === 'en' || s === 'ru') return s; } catch (e) {}
+  try { const h = localStorage.getItem('landing_lang'); if (h) return h === 'ru' ? 'ru' : 'en'; } catch (e) {}
   return (navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en';
 })();
 const isRu = () => LANG === 'ru';
