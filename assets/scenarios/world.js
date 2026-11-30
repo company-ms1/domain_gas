@@ -303,7 +303,7 @@ function removeLabel(L) { L.el.remove(); LBL.delete(L); }
 function layoutPos(I, n) {
   const mob = isMob();
   const x = mob ? (n.mx ?? n.x) : n.x, y = mob ? (n.my ?? n.y) : n.y;
-  const LX = mob ? 6.8 : 10.4, LZ = mob ? 9.6 : 8.6;
+  const LX = mob ? 7.6 : 10.4, LZ = mob ? 11 : 8.6;
   const lx = ((x - 50) / 50) * LX, lz = ((y - 50) / 50) * LZ;
   return I.P.clone().addScaledVector(I.r, lx).addScaledVector(I.u, lz);
 }
@@ -628,7 +628,7 @@ function applyIslandShot() {
   sh.pts.forEach(take); take(CH.root.position);
   const cr = (r0 + r1) / 2, cu = (u0 + u1) / 2;
   camD.target.copy(I.P).addScaledVector(I.r, cr).addScaledVector(I.u, cu + 1.1); camD.target.y = 1.6;
-  camD.el = THREE.MathUtils.degToRad(mob ? 44 : 27);
+  camD.el = THREE.MathUtils.degToRad(mob ? 55 : 27);
   camD.az = I.a + Math.max(-1, Math.min(1, cr / 9)) * 0.34;
   camD.dist = Math.max(mob ? 19 : 14, fitDist((r1 - r0) / 2 + 4.4, (u1 - u0) / 2 + 4.4, 4.5, camD.el, RECT));
 }
@@ -682,7 +682,7 @@ function updateLabels() {
     if (tmpV.z > 1 || tmpV.z < -1) { L.el.style.display = 'none'; return; }
     L.el.style.display = '';
     let sc = '';
-    if (L.scale) { const d = camera.position.distanceTo(wp); const mob = isMob(); sc = ` scale(${Math.min(mob ? 1.3 : 1.7, Math.max(0.8, (mob ? 27 : 33) / d)).toFixed(3)})`; }
+    if (L.scale) { const d = camera.position.distanceTo(wp); const mob = isMob(); const bub = L.scale === 'bub'; sc = ` scale(${Math.min(mob ? (bub ? 0.95 : 1.2) : (bub ? 1.35 : 1.7), Math.max(0.8, (mob ? 27 : 33) / d)).toFixed(3)})`; }
     L.el.style.transform = `translate3d(${((tmpV.x + 1) / 2 * VW).toFixed(1)}px,${((1 - tmpV.y) / 2 * VH).toFixed(1)}px,0)${sc}`;
   });
 }
@@ -707,7 +707,7 @@ labelsEl.addEventListener('click', (e) => { const b = e.target.closest('.ilb'); 
 /* bubble over the guide */
 const bubbleEl = document.createElement('div'); bubbleEl.className = 'lb bub'; bubbleEl.innerHTML = '<div class="in"></div>';
 let bubbleText = '';
-addLabel(bubbleEl, () => CH.root.position.clone().add(V(0, 4.4, 0)), () => !!bubbleText, true);
+addLabel(bubbleEl, () => CH.root.position.clone().add(V(0, 4.4, 0)), () => !!bubbleText, 'bub');
 function bubble(t, d = '') { bubbleText = t || ''; bubbleEl.firstChild.innerHTML = `<b>${esc(bubbleText)}</b>${d ? `<span>${esc(d)}</span>` : ''}`; bubbleEl.classList.remove('pop'); void bubbleEl.offsetWidth; bubbleEl.classList.add('pop'); }
 
 /* ---------------- station effects ---------------- */
