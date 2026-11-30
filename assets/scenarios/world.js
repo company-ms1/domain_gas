@@ -30,7 +30,14 @@ const G = {
   'map.eyebrow': ['Интерактивный мир · 11 сценариев', 'Interactive world · 11 scenarios'],
   'map.title': ['Мир GasFree4you — <em>прогуляйтесь по процессам</em>', 'The GasFree4you world — <em>walk through the processes</em>'],
   'map.lead': ['Нажмите на любой остров: гид дойдёт туда и покажет, как работает функция — кто участвует, что куда летит и что вы получаете в итоге.', 'Tap any island: the guide walks there and shows how the feature works — who takes part, what flies where and what you get in the end.'],
-  'map.hint': ['Нажмите на остров или выберите мир внизу. Перетаскивайте, чтобы вращать.', 'Tap an island or pick a world below. Drag to rotate.'],
+  'map.hint': ['Нажмите на остров или выберите мир внизу. Перетаскивайте — вращать, Ctrl + колесо или щипок — приблизить.', 'Tap an island or pick a world below. Drag to rotate, Ctrl + wheel or pinch to zoom.'],
+  'cam.left': ['Повернуть влево', 'Rotate left'],
+  'cam.right': ['Повернуть вправо', 'Rotate right'],
+  'cam.in': ['Приблизить', 'Zoom in'],
+  'cam.out': ['Отдалить', 'Zoom out'],
+  'cam.top': ['Вид сверху', 'Top view'],
+  'cam.auto': ['Авто-камера', 'Auto camera'],
+  'cam.hint': ['Ctrl + колесо — приблизить', 'Ctrl + wheel to zoom'],
   'map.start': ['Начать путешествие →', 'Start the journey →'],
   'bubble.map': ['Куда пойдём?', 'Where to?'],
   'bubble.go': ['Иду: «{t}»', 'Heading to “{t}”'],
@@ -607,7 +614,12 @@ function updateSparks(dt) {
 /* ---------------- camera ---------------- */
 const cam = { target: V(), az: Math.PI / 2, el: 0.9, dist: 260, ox: 0, oy: 0 };
 const camD = { target: V(), az: Math.PI / 2, el: 0.9, dist: 160, ox: 0, oy: 0 };
-let userAz = 0, mapAz = Math.PI / 2;
+let mapAz = Math.PI / 2, mapSpin = true;
+const camUser = { az: 0, el: 0, zoom: 1 };      // what the viewer asked for
+const camUserS = { az: 0, el: 0, zoom: 1 };     // smoothed
+const clampU = () => { camUser.el = Math.max(-1, Math.min(1.1, camUser.el)); camUser.zoom = Math.max(0.4, Math.min(2.4, camUser.zoom)); };
+function userTouched() { clampU(); if (mode === 'map') mapSpin = false; camCtlState(); }
+function camReset() { camUser.az = 0; camUser.el = 0; camUser.zoom = 1; mapSpin = true; camCtlState(); }
 const vp = $('#vp');
 let VW = 1, VH = 1;
 
@@ -671,7 +683,7 @@ function setCamGoal(snap = false) {
   if (snap) Object.assign(cam, { az: camD.az, el: camD.el, dist: camD.dist, ox: camD.ox, oy: camD.oy }), cam.target.copy(camD.target);
 }
 function updateCamera(dt) {
-  if (mode === 'map') { if (!REDUCED && !dragging) mapAz += dt * 0.035; camD.az = mapAz + userAz; }
+  if (mode === 'map') { if (!REDUCED && !dragging && mapSpin) mapAz += dt * 0.035; camD.az = mapAz; }
   if (mode === 'travel') {
     camD.target.copy(CH.root.position); camD.el = THREE.MathUtils.degToRad(48); camD.dist = isMob() ? 58 : 50;
     if (P.I) camD.az = P.I.a;
@@ -682,8 +694,11 @@ function updateCamera(dt) {
   let da = camD.az - cam.az; da = Math.atan2(Math.sin(da), Math.cos(da)); cam.az += da * k;
   cam.el += (camD.el - cam.el) * k; cam.dist += (camD.dist - cam.dist) * k;
   cam.ox += (camD.ox - cam.ox) * k; cam.oy += (camD.oy - cam.oy) * k;
-  const ce = Math.cos(cam.el);
-  camera.position.set(cam.target.x + Math.cos(cam.az) * ce * cam.dist, cam.target.y + Math.sin(cam.el) * cam.dist, cam.target.z + Math.sin(cam.az) * ce * cam.dist);
+  const ku = REDUCED ? 1 : 1 - Math.exp(-dt * 10);
+  camUserS.az += (camUser.az - camUserS.az) * ku; camUserS.el += (camUser.el - camUserS.el) * ku; camUserS.zoom += (camUser.zoom - camUserS.zoom) * ku;
+  const az = cam.az + camUserS.az, el = Math.max(0.16, Math.min(1.48, cam.el + camUserS.el)), dist = cam.dist * camUserS.zoom;
+  const ce = Math.cos(el);
+  camera.position.set(cam.target.x + Math.cos(az) * ce * dist, cam.target.y + Math.sin(el) * dist, cam.target.z + Math.sin(az) * ce * dist);
   camera.lookAt(cam.target);
   camera.setViewOffset(VW, VH, cam.ox, cam.oy, VW, VH);
 }
@@ -1035,6 +1050,7 @@ async function route(initial = false) {
   const id = decodeURIComponent(location.hash.slice(1));
   const sc = SC.find((s) => s.id === id);
   P.run++; P.playing = false; clearTokens(); showFinale(false); P.focus = null;
+  if (!initial) camReset();
   const to2d = $('#to2d'); if (to2d) to2d.href = '/scenarios-2d.html' + location.hash;
   if (!sc) {
     if (P.I) resetIsland(P.I);
@@ -1111,7 +1127,9 @@ function applyGoal() {
 /* pointer: drag to rotate on the map, click islands */
 const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
 const TOPS = [...ISL.values()].map((I) => I.base.top);
-let dragging = false, downX = 0, downY = 0, moved = 0, lastX = 0;
+let dragging = false, downX = 0, downY = 0, moved = 0, lastX = 0, lastY = 0;
+const PTR = new Map(); let pinch = null;
+function pinchState() { const [a, b] = [...PTR.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), my: (a.y + b.y) / 2 }; }
 function pick(e) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -1119,22 +1137,88 @@ function pick(e) {
   const hit = ray.intersectObjects(TOPS, false)[0];
   return hit ? hit.object.userData.island : null;
 }
-canvas.addEventListener('pointerdown', (e) => { dragging = true; downX = lastX = e.clientX; downY = e.clientY; moved = 0; });
+canvas.addEventListener('pointerdown', (e) => {
+  PTR.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (PTR.size === 1) { dragging = true; downX = lastX = e.clientX; downY = lastY = e.clientY; moved = 0; }
+  else if (PTR.size === 2) { pinch = pinchState(); moved = 99; }
+});
+const endPtr = (e) => { PTR.delete(e.pointerId); if (PTR.size < 2) pinch = null; };
+addEventListener('pointercancel', (e) => { endPtr(e); if (!PTR.size) dragging = false; });
 addEventListener('pointerup', (e) => {
-  if (!dragging) return; dragging = false;
+  endPtr(e);
+  if (!dragging || PTR.size) return; dragging = false;
   if (moved < 8 && e.target === canvas) { const id = pick(e); if (id && !(mode === 'island' && P.I && P.I.sc.id === id)) go(id); }
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (PTR.has(e.pointerId)) PTR.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (PTR.size === 2 && pinch) {
+    const n = pinchState();
+    camUser.zoom *= pinch.d / Math.max(1, n.d); camUser.el += (n.my - pinch.my) * 0.005;
+    pinch = n; userTouched(); return;
+  }
   if (dragging) {
     moved = Math.max(moved, Math.hypot(e.clientX - downX, e.clientY - downY));
-    if (mode === 'map' && moved > 8) { userAz += (e.clientX - lastX) * 0.006; }
-    lastX = e.clientX; return;
+    if (moved > 8) {
+      camUser.az += (e.clientX - lastX) * 0.006;
+      if (e.pointerType === 'mouse') camUser.el += (e.clientY - lastY) * 0.004;
+      userTouched();
+    }
+    lastX = e.clientX; lastY = e.clientY; return;
   }
   if (e.pointerType !== 'mouse') return;
   const id = pick(e); hover = id;
   canvas.style.cursor = id && !(mode === 'island' && P.I?.sc.id === id) ? 'pointer' : 'grab';
   ILB.forEach((L, k) => { if (k !== 'hub') L.el.classList.toggle('hot', k === id); });
 });
+let wheelHinted = false;
+canvas.addEventListener('wheel', (e) => {
+  if (!(e.ctrlKey || e.metaKey)) {
+    if (!wheelHinted && !isMob()) { wheelHinted = true; const h = document.createElement('div'); h.className = 'cam-hint'; h.textContent = Ug('cam.hint'); vp.appendChild(h); setTimeout(() => h.remove(), 2600); }
+    return;
+  }
+  e.preventDefault(); camUser.zoom *= Math.exp(e.deltaY * 0.0025); userTouched();
+}, { passive: false });
+
+/* camera buttons */
+const camCtl = document.createElement('div'); camCtl.className = 'camctl'; camCtl.setAttribute('role', 'group'); vp.appendChild(camCtl);
+const CI = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+function renderCamCtl() {
+  camCtl.setAttribute('aria-label', Ug('cam.auto'));
+  camCtl.innerHTML = [
+    ['left', CI('<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/>')],
+    ['right', CI('<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/>')],
+    ['in', CI('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/>')],
+    ['out', CI('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/>')],
+    ['top', CI('<path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/>')],
+    ['auto', CI('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>')],
+  ].map(([k, ic]) => `<button type="button" class="cb cb-${k}" data-cam="${k}" title="${esc(Ug('cam.' + k))}" aria-label="${esc(Ug('cam.' + k))}">${ic}</button>`).join('');
+  camCtlState();
+}
+function camCtlState() {
+  const custom = Math.abs(camUser.az) > 0.02 || Math.abs(camUser.el) > 0.02 || Math.abs(camUser.zoom - 1) > 0.02 || (mode === 'map' && !mapSpin);
+  camCtl.classList.toggle('custom', custom);
+  const t = camCtl.querySelector('.cb-top'); if (t) t.classList.toggle('on', camUser.el > 0.4);
+}
+camCtl.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cam]'); if (!b) return;
+  const k = b.dataset.cam;
+  if (k === 'left') camUser.az += 0.4; else if (k === 'right') camUser.az -= 0.4;
+  else if (k === 'in') camUser.zoom /= 1.3; else if (k === 'out') camUser.zoom *= 1.3;
+  else if (k === 'top') camUser.el = camUser.el > 0.4 ? 0 : 0.8;
+  else if (k === 'auto') { camReset(); return; }
+  userTouched();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return;
+  const k = e.key.toLowerCase();
+  if (k === '+' || k === '=') { camUser.zoom /= 1.2; userTouched(); }
+  else if (k === '-' || k === '_') { camUser.zoom *= 1.2; userTouched(); }
+  else if (k === 'q') { camUser.az += 0.3; userTouched(); }
+  else if (k === 'e') { camUser.az -= 0.3; userTouched(); }
+  else if (k === 'c') camReset();
+});
+
 canvas.addEventListener('pointerleave', () => { hover = null; ILB.forEach((L, k) => { if (k !== 'hub') L.el.classList.remove('hot'); }); });
 
 document.addEventListener('keydown', (e) => {
@@ -1168,7 +1252,7 @@ function applyStatic() {
 }
 $$('.lang button').forEach((b) => b.addEventListener('click', () => {
   setLang(b.dataset.lang); applyStatic();
-  ISL.forEach((I) => buildContent(I)); buildIslandLabels(); applyGoal();
+  ISL.forEach((I) => buildContent(I)); buildIslandLabels(); applyGoal(); renderCamCtl();
   if (mode === 'map') { renderMapHUD(); bubble(Ug('bubble.map')); setCamGoal(); return; }
   P.vars = islandVars(P.I); P.steps = islandSteps(P.I);
   const at = P.i, fin = P.finished;
@@ -1202,6 +1286,7 @@ function frame(now) {
 
 /* ================= boot ================= */
 applyStatic();
+renderCamCtl();
 ISL.forEach((I) => buildContent(I));
 buildIslandLabels();
 resize();
