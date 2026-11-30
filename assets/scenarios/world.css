@@ -257,3 +257,7 @@ body.world::before{display:none}
 .cert-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .game[data-mode="explore"] .camctl{right:368px}
 @media (max-width:900px){.game[data-mode="explore"] .camctl{right:10px}}
+.jbtn{display:none;position:absolute;z-index:6;right:18px;bottom:30px;width:74px;height:74px;border-radius:50%;border:1px solid #ffc35a88;background:#2a2312cc;color:var(--gold);place-items:center;touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 0 30px -8px var(--gold)}
+.jbtn svg{width:30px;height:30px}
+.jbtn:active{transform:scale(.92);background:#ffc35a33}
+@media (pointer:coarse){.game[data-mode="explore"] .jbtn{display:grid}}
