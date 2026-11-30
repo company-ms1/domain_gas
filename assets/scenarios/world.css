@@ -5,7 +5,8 @@ body.world::before{display:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y;outline:none}
 #cv:active{cursor:grabbing}
 .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
-.lb{position:absolute;left:0;top:0;will-change:transform}
+.lb{position:absolute;left:0;top:0;will-change:transform;transform-origin:0 0}
+.vp::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(120% 95% at 50% 45%,transparent 55%,#06060fcc 100%)}
 
 /* station labels */
 .slb .in{transform:translate(-50%,4px);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;white-space:nowrap}
@@ -40,10 +41,19 @@ body.world::before{display:none}
 .hlb .in{transform:translate(-50%,-100%);font:600 11px var(--mono);letter-spacing:1.5px;text-transform:uppercase;color:#d9d4ff;padding:4px 10px;border-radius:999px;background:#8b7dff26;border:1px solid #8b7dff66}
 
 /* speech bubble over the guide */
-.bub .in{transform:translate(-50%,-100%);max-width:230px;padding:7px 12px;border-radius:14px;background:#f4f2ff;color:#16133a;font-size:12.5px;font-weight:600;line-height:1.35;text-align:center;box-shadow:0 10px 30px -10px #000;position:relative;width:max-content}
+.bub .in{transform:translate(-50%,-100%);max-width:250px;padding:8px 13px 9px;border-radius:14px;background:#f4f2ff;color:#16133a;font-size:12.5px;line-height:1.35;text-align:center;box-shadow:0 12px 34px -10px #000;position:relative;width:max-content}
+.bub b{display:block;font-weight:700;font-size:13px}
+.bub span{display:block;margin-top:3px;font-size:11.5px;color:#4a4670;font-weight:500}
 .bub .in::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#f4f2ff;transform:translateX(-50%) rotate(45deg);border-radius:2px}
 .bub.pop .in{animation:bubPop .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes bubPop{from{transform:translate(-50%,-100%) scale(.6);opacity:0}}
+
+/* floating numbers when something arrives */
+.fxpop .in{transform:translate(-50%,-100%);font:700 14px var(--mono);white-space:nowrap;color:#fff;padding:4px 11px;border-radius:999px;background:#17173add;border:1px solid var(--line2);animation:popRise 1.9s ease-out forwards;box-shadow:0 0 26px -6px currentColor}
+.fxpop.ok .in{color:var(--mint);border-color:#57e8a688}
+.fxpop.bad .in{color:var(--red);border-color:#ff5d7388}
+.fxpop.gold .in{color:var(--gold);border-color:#ffc35a88}
+@keyframes popRise{0%{opacity:0;transform:translate(-50%,-60%) scale(.6)}15%{opacity:1;transform:translate(-50%,-100%) scale(1.08)}70%{opacity:1;transform:translate(-50%,-190%) scale(1)}100%{opacity:0;transform:translate(-50%,-250%) scale(.95)}}
 
 /* HUD: top-left */
 .hud-top{position:absolute;left:28px;top:24px;width:min(500px,calc(100% - 440px));z-index:5;pointer-events:none;text-shadow:0 2px 16px #0b0b1a}
@@ -57,6 +67,7 @@ body.world::before{display:none}
 .hud-back:hover{color:#fff;border-color:var(--acc)}
 .hud-top .s-kicker{display:flex;gap:10px;margin-top:14px;font:11px var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--cc)}
 .hud-top .s-kicker .pos{color:var(--faint)}
+.game[data-mode="island"] .hud-top{width:min(440px,calc(100% - 420px))}
 .game[data-mode="island"] .hud-top h1{font-size:clamp(24px,2.3vw,34px);margin:6px 0 6px}
 .hud-top .s-tag{font-size:14.5px;color:#d3d2e6;margin:0;line-height:1.5}
 .hud-top .meta{margin-top:10px}
@@ -66,12 +77,12 @@ body.world::before{display:none}
 .hud-top .opt-l{font-size:12.5px}
 
 /* HUD: right panel */
-.hud-panel{position:absolute;right:20px;top:20px;bottom:92px;width:360px;overflow:auto;z-index:5;border:1px solid var(--line);border-radius:20px;background:#11112bdd;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:8px;scrollbar-width:thin}
+.hud-panel{position:absolute;right:20px;top:20px;bottom:92px;width:330px;overflow:auto;z-index:5;border:1px solid var(--line);border-radius:20px;background:#11112bdd;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:8px;scrollbar-width:thin}
 .hud-panel .steps .sd{max-height:0}
 .hud-panel .steps li.active .sd{max-height:140px}
 
 /* HUD: controls */
-.hud-ctrl{position:absolute;left:24px;right:396px;bottom:84px;z-index:5;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0c0c20e6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.hud-ctrl{position:absolute;left:24px;right:366px;bottom:84px;z-index:5;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0c0c20e6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .game[data-mode="map"] .hud-ctrl{right:auto;max-width:640px}
 .hud-ctrl .ctrl{border-top:0;background:transparent}
 .map-ctrl{display:flex;align-items:center;gap:14px;justify-content:space-between}
@@ -109,7 +120,8 @@ body.world::before{display:none}
 }
 @media (max-width:720px){
   .hud-top h1{font-size:28px}
-  .game[data-mode="island"] .hud-top h1{font-size:24px}
+  .game[data-mode="island"] .hud-top{width:min(440px,calc(100% - 420px))}
+.game[data-mode="island"] .hud-top h1{font-size:24px}
   .hud-top .lead{font-size:14.5px}
   .lv{width:44px;height:44px;border-radius:13px}
   .lv svg{width:19px;height:19px}
@@ -117,7 +129,10 @@ body.world::before{display:none}
   .slb small{font-size:9px}
   .slb .nbadge{font-size:9.5px;padding:2px 7px}
   .tlb .in{font-size:10px}
-  .bub .in{font-size:11.5px;max-width:180px;padding:6px 10px}
+  .bub .in{max-width:200px;padding:6px 10px}
+  .bub b{font-size:11.5px}
+  .bub span{font-size:10.5px}
+  .fxpop .in{font-size:12px}
   .ilb b{font-size:11px}
   .ilb .n{width:19px;height:19px;font-size:10px}
   .ilb .in{padding:3px 9px 3px 3px;gap:6px}

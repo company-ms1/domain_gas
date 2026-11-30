@@ -297,7 +297,7 @@ function model(kind, cc) {
 /* ---------------- island content (stations + paths) ---------------- */
 const labelsEl = $('#labels');
 const LBL = new Set(); // { el, pos: () => Vector3, show: () => bool }
-function addLabel(el, pos, show) { const L = { el, pos, show }; labelsEl.appendChild(el); LBL.add(L); return L; }
+function addLabel(el, pos, show, scale = false) { const L = { el, pos, show, scale }; labelsEl.appendChild(el); LBL.add(L); return L; }
 function removeLabel(L) { L.el.remove(); LBL.delete(L); }
 
 function layoutPos(I, n) {
@@ -331,15 +331,33 @@ function buildContent(I) {
     const gg = groundGlow(cc, 6, 0); gg.position.y = 0.04; g.add(gg);
     const m = model(kind, cc); m.position.y = 0.2; g.add(m);
     if (kind === 'core') m.scale.setScalar(1.15);
+    g.scale.setScalar(1.3);
     content.add(g);
     const el = document.createElement('div'); el.className = 'lb slb';
     const sub = n.sub ? Sx(evalF(n.sub, I.sel)) : '';
     el.innerHTML = `<div class="in"><b>${esc(Sx(evalF(n.label, I.sel)))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${n.meter ? '<div class="meter"><i></i></div>' : ''}<div class="nbadge"></div></div>`;
-    const anchor = p.clone().addScaledVector(I.u, 1.25);
-    const L = addLabel(el, () => anchor, () => mode === 'island' && P.I === I);
-    const spot = p.clone().addScaledVector(I.r, 1.85).addScaledVector(I.u, 0.55);
+    const anchor = p.clone().addScaledVector(I.u, 1.75);
+    const L = addLabel(el, () => anchor, () => mode === 'island' && P.I === I, true);
+    const spot = p.clone().addScaledVector(I.r, 2.55).addScaledVector(I.u, 0.8);
     I.st[n.id] = { g, m, ring, ringMat, gg, L, el, pos: p, spot, pulseT: -1, kind };
   });
+  // grass and glowing flowers, kept away from the stations
+  const grassCol = new THREE.Color(cc).lerp(new THREE.Color(0x1a2a2a), 0.65).getHex();
+  const grass = new THREE.InstancedMesh(geo('grass', () => new THREE.ConeGeometry(0.13, 0.6, 4)), std(grassCol, cc, 0.12), 90);
+  const flowers = new THREE.InstancedMesh(sph(0.1, 6), std(cc, cc, 0.9), 14);
+  const mtx = new THREE.Matrix4(); const q = new THREE.Quaternion(); const sv = V();
+  const stPos = Object.values(I.st).map((x) => x.pos);
+  let gi = 0, fi = 0, tries = 0;
+  while ((gi < 90 || fi < 14) && tries++ < 900) {
+    const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * (ISL_R - 1.2);
+    const x = I.P.x + Math.cos(a) * rr, z = I.P.z + Math.sin(a) * rr;
+    if (stPos.some((sp) => Math.hypot(sp.x - x, sp.z - z) < 2.9)) continue;
+    const sc = 0.6 + Math.random() * 0.9;
+    if (gi < 90) { q.setFromAxisAngle(V(0, 1, 0), Math.random() * 6); sv.set(sc, sc * (0.7 + Math.random() * 0.8), sc); mtx.compose(V(x, 0.25 * sv.y, z), q, sv); grass.setMatrixAt(gi++, mtx); }
+    else { sv.setScalar(sc); mtx.compose(V(x, 0.12, z), q, sv); flowers.setMatrixAt(fi++, mtx); }
+  }
+  grass.count = gi; flowers.count = fi;
+  content.add(grass); content.add(flowers);
   // paths between actors that exchange something
   const walk = (f, out) => { if (f[0] === 'move') out.push(f); else if (f[0] === 'par') f[1].forEach((x) => walk(x, out)); };
   const moves = []; islandSteps(I).forEach((s) => s.fx.forEach((f) => walk(f, moves)));
@@ -381,7 +399,7 @@ const CH = (() => {
   const legL = limb(-0.22, 0.62, 0.15, 0.3), legR = limb(0.22, 0.62, 0.15, 0.3);
   const blob = new THREE.Mesh(geo('plane1', () => new THREE.PlaneGeometry(1, 1)), new THREE.MeshBasicMaterial({ map: BLOB_TEX, transparent: true, depthWrite: false }));
   blob.rotation.x = -Math.PI / 2; blob.scale.setScalar(2.2); blob.position.y = 0.03;
-  const root = new THREE.Group(); root.add(g); root.add(blob); root.scale.setScalar(1.1);
+  const root = new THREE.Group(); root.add(g); root.add(blob); root.scale.setScalar(1.25);
   scene.add(root);
   return { root, g, head, armL, armR, legL, legR, tip, tipGlow, path: [], speed: 10, walking: false, phase: 0, yawT: 0, resolve: null, waveT: -1, jumpT: -1 };
 })();
@@ -533,6 +551,27 @@ function updateTokens(now, dt) {
   TRAIL.forEach((o) => { if (o.life > 0) { o.life -= dt * 1.8; o.s.material.opacity = Math.max(0, o.life * 0.55); o.s.scale.setScalar(0.25 + o.life * 0.5); if (o.life <= 0) o.s.visible = false; } });
 }
 
+/* ---------------- fireflies over the current island ---------------- */
+const FF = (() => {
+  const n = 26, base = new Float32Array(n * 3), pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * (ISL_R - 1); base[i * 3] = Math.cos(a) * r; base[i * 3 + 1] = 1 + Math.random() * 4.5; base[i * 3 + 2] = Math.sin(a) * r; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: GLOW_TEX, color: 0xffd27a, size: 0.55, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+  pts.visible = false; scene.add(pts);
+  return { pts, base, pos, n };
+})();
+function updateFireflies(t) {
+  FF.pts.visible = mode === 'island' && !!P.I && !REDUCED;
+  if (!FF.pts.visible) return;
+  FF.pts.position.copy(P.I.P);
+  for (let i = 0; i < FF.n; i++) {
+    FF.pos[i * 3] = FF.base[i * 3] + Math.sin(t * 0.6 + i) * 0.8;
+    FF.pos[i * 3 + 1] = FF.base[i * 3 + 1] + Math.sin(t * 1.1 + i * 2.3) * 0.5;
+    FF.pos[i * 3 + 2] = FF.base[i * 3 + 2] + Math.cos(t * 0.5 + i * 1.7) * 0.8;
+  }
+  FF.pts.geometry.attributes.position.needsUpdate = true;
+}
+
 /* ---------------- bridge sparks ---------------- */
 const SPARKS = [];
 if (!REDUCED) {
@@ -578,17 +617,33 @@ function fitDist(hw, hd, hh, el, rect) {
   const d2 = (hd * Math.sin(el) + hh * Math.cos(el)) / ty + hd * Math.cos(el) * 0.5;
   return Math.max(d1, d2);
 }
+let RECT = { x: 0, y: 0, w: 1, h: 1 };
+const WIDE = { target: V(), az: 0, el: 0.8, dist: 40 };
+function applyIslandShot() {
+  const I = P.I; if (!I) return;
+  const sh = P.shot; const mob = isMob();
+  if (!sh || sh.type !== 'focus' || !sh.pts.length || REDUCED) { camD.target.copy(WIDE.target); camD.az = WIDE.az; camD.el = WIDE.el; camD.dist = WIDE.dist; return; }
+  let r0 = 1e9, r1 = -1e9, u0 = 1e9, u1 = -1e9;
+  const take = (p) => { const dx = p.x - I.P.x, dz = p.z - I.P.z; const a = dx * I.r.x + dz * I.r.z, b = dx * I.u.x + dz * I.u.z; r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); };
+  sh.pts.forEach(take); take(CH.root.position);
+  const cr = (r0 + r1) / 2, cu = (u0 + u1) / 2;
+  camD.target.copy(I.P).addScaledVector(I.r, cr).addScaledVector(I.u, cu + 1.1); camD.target.y = 1.6;
+  camD.el = THREE.MathUtils.degToRad(mob ? 44 : 27);
+  camD.az = I.a + Math.max(-1, Math.min(1, cr / 9)) * 0.34;
+  camD.dist = Math.max(mob ? 19 : 14, fitDist((r1 - r0) / 2 + 4.4, (u1 - u0) / 2 + 4.4, 4.5, camD.el, RECT));
+}
 function setCamGoal(snap = false) {
-  const rect = freeRect();
+  const rect = freeRect(); RECT = rect;
   camD.ox = VW / 2 - (rect.x + rect.w / 2); camD.oy = VH / 2 - (rect.y + rect.h / 2);
   if (mode === 'map') {
     camD.target.set(0, 0, 0); camD.el = THREE.MathUtils.degToRad(isMob() ? 58 : 50);
     camD.dist = fitDist(RING + ISL_R + 3, RING + ISL_R + 3, 8, camD.el, rect) * 0.98;
   } else if (mode === 'island' && P.I) {
     const I = P.I; const mob = isMob();
-    camD.target.copy(I.P).addScaledVector(I.u, mob ? 0.6 : 0.9);
-    camD.az = I.a; camD.el = THREE.MathUtils.degToRad(mob ? 58 : 47);
-    camD.dist = fitDist(mob ? 9.5 : 13.5, mob ? 12.2 : 11.2, 3, camD.el, rect);
+    WIDE.target.copy(I.P).addScaledVector(I.u, mob ? 0.6 : 0.9);
+    WIDE.az = I.a; WIDE.el = THREE.MathUtils.degToRad(mob ? 56 : 42);
+    WIDE.dist = fitDist(mob ? 10 : 14.2, mob ? 12.8 : 12, 3.5, WIDE.el, rect);
+    applyIslandShot();
   }
   if (snap) Object.assign(cam, { az: camD.az, el: camD.el, dist: camD.dist, ox: camD.ox, oy: camD.oy }), cam.target.copy(camD.target);
 }
@@ -598,7 +653,8 @@ function updateCamera(dt) {
     camD.target.copy(CH.root.position); camD.el = THREE.MathUtils.degToRad(48); camD.dist = isMob() ? 58 : 50;
     if (P.I) camD.az = P.I.a;
   }
-  const k = REDUCED ? 1 : 1 - Math.exp(-dt * (mode === 'travel' ? 2.4 : 2.8));
+  if (mode === 'island') applyIslandShot();
+  const k = REDUCED ? 1 : 1 - Math.exp(-dt * (mode === 'travel' ? 2.4 : mode === 'island' ? 2.1 : 2.8));
   cam.target.lerp(camD.target, k);
   let da = camD.az - cam.az; da = Math.atan2(Math.sin(da), Math.cos(da)); cam.az += da * k;
   cam.el += (camD.el - cam.el) * k; cam.dist += (camD.dist - cam.dist) * k;
@@ -621,10 +677,13 @@ const tmpV = V();
 function updateLabels() {
   LBL.forEach((L) => {
     if (!L.show()) { if (L.el.style.display !== 'none') L.el.style.display = 'none'; return; }
-    tmpV.copy(L.pos()).project(camera);
+    const wp = L.pos();
+    tmpV.copy(wp).project(camera);
     if (tmpV.z > 1 || tmpV.z < -1) { L.el.style.display = 'none'; return; }
     L.el.style.display = '';
-    L.el.style.transform = `translate3d(${((tmpV.x + 1) / 2 * VW).toFixed(1)}px,${((1 - tmpV.y) / 2 * VH).toFixed(1)}px,0)`;
+    let sc = '';
+    if (L.scale) { const d = camera.position.distanceTo(wp); const mob = isMob(); sc = ` scale(${Math.min(mob ? 1.3 : 1.7, Math.max(0.8, (mob ? 27 : 33) / d)).toFixed(3)})`; }
+    L.el.style.transform = `translate3d(${((tmpV.x + 1) / 2 * VW).toFixed(1)}px,${((1 - tmpV.y) / 2 * VH).toFixed(1)}px,0)${sc}`;
   });
 }
 
@@ -648,8 +707,8 @@ labelsEl.addEventListener('click', (e) => { const b = e.target.closest('.ilb'); 
 /* bubble over the guide */
 const bubbleEl = document.createElement('div'); bubbleEl.className = 'lb bub'; bubbleEl.innerHTML = '<div class="in"></div>';
 let bubbleText = '';
-addLabel(bubbleEl, () => CH.root.position.clone().add(V(0, 3.7, 0)), () => !!bubbleText);
-function bubble(t) { bubbleText = t || ''; bubbleEl.firstChild.textContent = bubbleText; bubbleEl.classList.remove('pop'); void bubbleEl.offsetWidth; bubbleEl.classList.add('pop'); }
+addLabel(bubbleEl, () => CH.root.position.clone().add(V(0, 4.4, 0)), () => !!bubbleText, true);
+function bubble(t, d = '') { bubbleText = t || ''; bubbleEl.firstChild.innerHTML = `<b>${esc(bubbleText)}</b>${d ? `<span>${esc(d)}</span>` : ''}`; bubbleEl.classList.remove('pop'); void bubbleEl.offsetWidth; bubbleEl.classList.add('pop'); }
 
 /* ---------------- station effects ---------------- */
 const STATE_HEX = { on: null, ok: MINT, stop: RED };
@@ -660,7 +719,15 @@ function setState(I, id, st) {
   s.gg.material.color.setHex(col); s.gg.material.opacity = st ? (st === 'on' ? 0.35 : 0.5) : 0;
   s.el.classList.remove('on', 'ok', 'stop'); if (st) s.el.classList.add(st);
 }
-function setBadge(I, id, text, tone) {
+function popup(I, id, text, tone) {
+  const s = I.st[id]; if (!s || !text) return;
+  const el = document.createElement('div'); el.className = 'lb fxpop' + (tone ? ' ' + tone : ''); el.innerHTML = `<div class="in">${esc(text)}</div>`;
+  const p = s.pos.clone().add(V(0, 4.2, 0));
+  const L = addLabel(el, () => p, () => mode === 'island' && P.I === I, true);
+  setTimeout(() => removeLabel(L), 1900);
+}
+function setBadge(I, id, text, tone, animate = false) {
+  if (animate && !REDUCED) popup(I, id, text, tone);
   const b = I.st[id]?.el.querySelector('.nbadge'); if (!b) return;
   b.className = 'nbadge'; void b.offsetWidth; b.textContent = text; b.className = 'nbadge show' + (tone ? ' ' + tone : '');
 }
@@ -693,7 +760,7 @@ function updateStations(dt, t) {
 
 /* ================= scenario playback ================= */
 const CANCEL = Symbol('cancel');
-const P = { sc: null, I: null, sel: {}, vars: {}, steps: [], i: 0, playing: false, finished: false, stepDone: false, run: 0 };
+const P = { sc: null, I: null, sel: {}, vars: {}, steps: [], i: 0, playing: false, finished: false, stepDone: false, run: 0, shot: null };
 const S = (x) => fill(T(x), P.vars);
 let mode = 'map';
 let goal = 'all';
@@ -701,6 +768,13 @@ let hover = null;
 
 function sleep(ms, id) { return new Promise((res, rej) => setTimeout(() => (id === P.run ? res() : rej(CANCEL)), ms)); }
 
+function shotFor(step) {
+  const ids = new Set();
+  const walk = (f) => { if (f[0] === 'move') { ids.add(f[1]); ids.add(f[2]); } else if (f[0] === 'par') f[1].forEach(walk); else if (['badge', 'state', 'pulse', 'meter'].includes(f[0])) ids.add(f[1]); };
+  step.fx.forEach(walk);
+  const a = actorOf(step); if (a) ids.add(a);
+  return { type: 'focus', pts: [...ids].map((id) => P.I.st[id]?.pos).filter(Boolean) };
+}
 function actorOf(step) {
   for (const f of step.fx) {
     if (f[0] === 'move') return f[1];
@@ -725,7 +799,7 @@ async function runFx(f, animate, id) {
   if (op === 'move') { if (animate) await fly(I, f[1], f[2], S(f[3]), S(f[4] ?? ''), id); return; }
   if (op === 'wait') { if (animate) await sleep(f[1], id); return; }
   if (op === 'pulse') { if (animate) pulse(f[1]); return; }
-  if (op === 'badge') { setBadge(I, f[1], S(f[2]), S(f[3] ?? '')); return; }
+  if (op === 'badge') { setBadge(I, f[1], S(f[2]), S(f[3] ?? ''), animate); return; }
   if (op === 'state') { setState(I, f[1], S(f[2])); return; }
   if (op === 'meter') { setMeter(I, f[1], f[2], !animate); }
 }
@@ -738,7 +812,8 @@ async function goTo(i, animate = true) {
   clearTokens(); resetIsland(P.I);
   for (let j = 0; j < P.i; j++) P.steps[j].fx.forEach((f) => runFx(f, false, id));
   updateCtrl();
-  bubble(S(P.steps[P.i].t));
+  bubble(S(P.steps[P.i].t), S(P.steps[P.i].d));
+  P.shot = shotFor(P.steps[P.i]);
   try {
     const anim = animate && !REDUCED;
     await walkToActor(P.steps[P.i], anim, id);
@@ -751,7 +826,7 @@ async function goTo(i, animate = true) {
   } catch (e) { if (e !== CANCEL) throw e; }
 }
 function finish() {
-  P.finished = true; P.playing = false; P.stepDone = true;
+  P.finished = true; P.playing = false; P.stepDone = true; P.shot = { type: 'wide' };
   updateCtrl(); bubble(Ug('bubble.done'));
   charFace(P.I.u); charJump();
 }
@@ -890,7 +965,7 @@ async function route(initial = false) {
   const I = ISL.get(sc.id);
   if (P.I && P.I !== I) resetIsland(P.I);
   P.sc = sc; P.I = I; P.sel = I.sel; P.vars = islandVars(I); P.steps = islandSteps(I);
-  P.i = 0; P.finished = false; P.stepDone = false;
+  P.i = 0; P.finished = false; P.stepDone = false; P.shot = { type: 'wide' };
   resetIsland(I);
   const z = zoneOf(CH.root.position);
   const here = z.type === 'island' && z.I === I;
@@ -1034,6 +1109,7 @@ function frame(now) {
   updateChar(dt, clockT);
   updateTokens(now, dt);
   updateSparks(dt);
+  updateFireflies(clockT);
   updateStations(dt, clockT);
   updateCamera(dt);
   renderer.render(scene, camera);
