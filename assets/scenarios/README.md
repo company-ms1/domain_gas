@@ -7,6 +7,10 @@ Step list, variant switches, result card and CTA sit in the HUD.
 
 - `/scenarios` — world map: drag to rotate, tap an island or a world in the bottom bar, filter by goal.
 - `/scenarios#<id>` — the guide walks to that island and plays the scenario.
+- `/scenarios#explore` — free walk game: walk the guide (WASD/arrows, click the ground, joystick on touch),
+  collect 12 Energy crystals (each shows a fact) and find 3 secrets: click the core 5 times, the Konami
+  code, watch all 11 scenarios. Progress is kept in the browser (`gf4u-world-v1`). A bonus for collecting
+  every crystal is configured in `REWARD` in `world.js` (null = no bonus). `?debug` exposes internals as `window.__w`.
 - `/scenarios-2d.html` — the same scenarios as flat 2D maps (noindex). Browsers without WebGL are
   redirected there automatically.
 

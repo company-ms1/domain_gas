@@ -208,3 +208,52 @@ body.world::before{display:none}
   .cb{width:32px;height:32px}
   .cb svg{width:16px;height:16px}
 }
+
+/* ---------- free walk game ---------- */
+.map-btns{display:flex;gap:8px;flex-wrap:wrap}
+.lv-ex{--cc:#ffc35a}
+.lv-ex .cnt{right:auto;left:50%;top:auto;bottom:-7px;transform:translateX(-50%);min-width:30px;padding:0 4px;font-size:9.5px;background:#ffc35a}
+.lv.seen::after{content:"✓";position:absolute;left:-5px;top:-6px;width:16px;height:16px;border-radius:50%;background:#0b0b1a;border:1px solid var(--mint);color:var(--mint);font:700 9px/14px var(--mono);text-align:center}
+.ex-ctrl .ex-cnt{font:500 13px var(--mono);color:#e9e7ff;white-space:nowrap}
+.ex-ctrl .ex-cnt b{color:var(--gold)}
+.ex-ctrl .hint{flex:1}
+
+.ex-prog{padding:8px 8px 10px}
+.ex-prog h4{display:flex;justify-content:space-between;margin:8px 4px 8px;font:600 11px var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--gold)}
+.ex-prog h4 span{color:#fff}
+.ex-prog .bar{height:6px;border-radius:9px;background:#ffffff10;overflow:hidden;margin:0 4px 10px}
+.ex-prog .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#ffe39a);box-shadow:0 0 10px var(--gold);transition:width .6s}
+.ex-prog ul{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px}
+.ex-prog li{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:8px;border-radius:12px;background:#ffffff05}
+.ex-prog li .g{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:12px;background:#ffffff0a;color:var(--faint)}
+.ex-prog li b{font-size:13px;display:block;color:#9998b8}
+.ex-prog li small{font-size:12px;color:var(--faint);line-height:1.45;display:block}
+.ex-prog li.got{background:color-mix(in srgb,var(--tc) 8%,transparent)}
+.ex-prog li.got .g{background:var(--tc);color:#0b0b1a}
+.ex-prog li.got b{color:#fff}
+.ex-prog li.got small{color:#c7c6dc}
+.ex-reset{margin:6px 4px 0;opacity:.7}
+
+.toasts{position:absolute;z-index:8;left:50%;top:16px;transform:translateX(-50%);display:grid;gap:8px;width:min(460px,calc(100% - 24px));pointer-events:none}
+.toast{padding:12px 16px;border-radius:16px;background:#12122ef2;border:1px solid color-mix(in srgb,var(--tc,#ffc35a) 60%,transparent);box-shadow:0 20px 50px -20px #000,0 0 40px -16px var(--tc,#ffc35a);animation:toastIn .45s cubic-bezier(.2,1.4,.4,1);transition:opacity .45s,transform .45s}
+.toast b{display:block;font-size:13.5px;color:var(--tc,#ffc35a)}
+.toast span{display:block;margin-top:3px;font-size:13px;line-height:1.45;color:#e2e1f2}
+.toast.out{opacity:0;transform:translateY(-10px)}
+@keyframes toastIn{from{opacity:0;transform:translateY(-16px) scale(.96)}}
+
+.joy{display:none;position:absolute;z-index:6;left:18px;bottom:18px;width:110px;height:110px;border-radius:50%;background:#0f0f26b3;border:1px solid var(--line2);touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--gold);box-shadow:0 0 20px -2px var(--gold);opacity:.9}
+@media (pointer:coarse){.game[data-mode="explore"] .joy{display:block}}
+
+.cert{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#06060fa6;padding:16px}
+.cert-in{width:min(460px,100%);text-align:center;padding:26px 24px 22px;border-radius:24px;background:linear-gradient(160deg,#2a2312,#12122e 55%);border:1px solid #ffc35a88;box-shadow:0 0 80px -20px var(--gold),0 40px 100px -40px #000;animation:finIn .6s cubic-bezier(.2,1.3,.4,1)}
+.cert-ic{font-size:46px;line-height:1}
+.cert-badge{display:inline-block;margin-top:10px;font:600 11px var(--mono);letter-spacing:1.4px;text-transform:uppercase;color:#0b0b1a;background:var(--gold);padding:5px 12px;border-radius:999px}
+.cert h3{font-size:24px;margin:12px 0 6px}
+.cert p{font-size:14px;color:#d6d5e8;margin:0 0 12px}
+.cert-stats{display:flex;justify-content:center;gap:10px;font:600 14px var(--mono);color:var(--gold);margin-bottom:12px}
+.cert-rw{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;padding:12px;border-radius:14px;background:#ffffff08;margin-bottom:14px}
+.cert-rw code{font:700 16px var(--mono);color:#fff;padding:6px 10px;border-radius:8px;background:#0b0b1a;border:1px dashed var(--gold)}
+.cert-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.game[data-mode="explore"] .camctl{right:368px}
+@media (max-width:900px){.game[data-mode="explore"] .camctl{right:10px}}

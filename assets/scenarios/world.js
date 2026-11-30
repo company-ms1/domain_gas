@@ -38,6 +38,27 @@ const G = {
   'cam.top': ['Вид сверху', 'Top view'],
   'cam.auto': ['Авто-камера', 'Auto camera'],
   'cam.hint': ['Ctrl + колесо — приблизить', 'Ctrl + wheel to zoom'],
+  'ex.btn': ['🎮 Свободная прогулка', '🎮 Free walk'],
+  'ex.lv': ['Свободная прогулка', 'Free walk'],
+  'ex.eyebrow': ['Свободная прогулка · игра', 'Free walk · game'],
+  'ex.title': ['Найдите 12 кристаллов энергии <em>и 3 секрета</em>', 'Find 12 Energy crystals <em>and 3 secrets</em>'],
+  'ex.lead': ['WASD или стрелки — идти, клик по земле — дойти туда, перетаскивание — повернуть камеру. Каждый кристалл открывает факт о сервисе.', 'WASD or arrows to walk, click the ground to go there, drag to turn the camera. Every crystal reveals a fact about the service.'],
+  'ex.lead.touch': ['Джойстик или касание земли — идти, свайп — повернуть камеру. Каждый кристалл открывает факт о сервисе.', 'Use the joystick or tap the ground to walk, swipe to turn the camera. Every crystal reveals a fact about the service.'],
+  'ex.crystals': ['Кристаллы', 'Crystals'],
+  'ex.secrets': ['Секреты', 'Secrets'],
+  'ex.where': ['где-то в мире «{t}»', 'somewhere in “{t}”'],
+  'ex.hubwhere': ['где-то на центральном острове', 'somewhere on the central island'],
+  'ex.reset': ['Начать игру заново', 'Restart the game'],
+  'ex.here': ['Вы в мире «{t}»', 'You are in “{t}”'],
+  'ex.watch': ['Смотреть сценарий ▶', 'Watch the scenario ▶'],
+  'ex.walkhint': ['Идите к островам — кристаллы светятся издалека.', 'Walk to the islands — crystals glow from afar.'],
+  'ex.bubble': ['Пойдём искать кристаллы!', 'Let’s find the crystals!'],
+  'ex.found': ['Кристалл найден · {n} из {t}', 'Crystal found · {n} of {t}'],
+  'ex.secret': ['Секрет открыт!', 'Secret unlocked!'],
+  'ex.cert.t': ['Все кристаллы найдены!', 'All crystals found!'],
+  'ex.cert.d': ['Вы прошли весь мир GasFree4you и теперь знаете, как сэкономить на каждом переводе USDT.', 'You explored the whole GasFree4you world and now know how to save on every USDT transfer.'],
+  'ex.cert.badge': ['Исследователь GasFree4you', 'GasFree4you explorer'],
+  'ex.close': ['Закрыть', 'Close'],
   'map.start': ['Начать путешествие →', 'Start the journey →'],
   'bubble.map': ['Куда пойдём?', 'Where to?'],
   'bubble.go': ['Иду: «{t}»', 'Heading to “{t}”'],
@@ -158,6 +179,7 @@ const HUB = (() => {
 })();
 
 const ISL = new Map();
+const WALK = [HUB.top];
 SC.forEach((sc, i) => {
   const a = -Math.PI / 2 + (i / SC.length) * Math.PI * 2;
   const u = V(Math.cos(a), 0, Math.sin(a));
@@ -179,7 +201,7 @@ SC.forEach((sc, i) => {
   const L = RING - ISL_R - HUB_R + 1.2;
   const mid = u.clone().multiplyScalar(HUB_R - 0.6 + L / 2);
   const br = new THREE.Group(); br.position.copy(mid); br.rotation.y = Math.atan2(u.x, u.z);
-  const deck = new THREE.Mesh(box(2.6, 0.4, L), std(0x26264c, color, 0.04)); deck.position.y = -0.2; br.add(deck);
+  const deck = new THREE.Mesh(box(2.6, 0.4, L), std(0x26264c, color, 0.04)); deck.position.y = -0.2; br.add(deck); WALK.push(deck); deck.userData.walk = true;
   [-1.3, 1.3].forEach((x) => { const rail = new THREE.Mesh(box(0.12, 0.12, L), std(color, color, 1.3)); rail.position.set(x, 0.06, 0); br.add(rail); });
   scene.add(br);
   const I = { sc, i, a, u, r, P, color, base: b, st: {}, edges: new Map(), content: null, sel: defaultSel(sc), az: a };
@@ -389,6 +411,7 @@ function buildContent(I) {
 const CH = (() => {
   const g = new THREE.Group();
   const white = new THREE.MeshStandardMaterial({ color: 0xeeeaff, roughness: 0.35, metalness: 0.15 });
+  const bodyMat = white;
   const dark = new THREE.MeshStandardMaterial({ color: 0x15152e, roughness: 0.2, metalness: 0.5 });
   const eyeM = new THREE.MeshStandardMaterial({ color: MINT, emissive: MINT, emissiveIntensity: 2.2 });
   const body = new THREE.Mesh(cap(0.46, 0.55), white); body.position.y = 1.15; g.add(body);
@@ -410,7 +433,7 @@ const CH = (() => {
   blob.rotation.x = -Math.PI / 2; blob.scale.setScalar(2.2); blob.position.y = 0.03;
   const root = new THREE.Group(); root.add(g); root.add(blob); root.scale.setScalar(1.25);
   scene.add(root);
-  return { root, g, head, armL, armR, legL, legR, tip, tipGlow, path: [], speed: 10, walking: false, phase: 0, yawT: 0, resolve: null, waveT: -1, jumpT: -1 };
+  return { root, g, head, armL, armR, legL, legR, tip, tipGlow, bodyMat, path: [], speed: 10, walking: false, manual: false, party: -1, phase: 0, yawT: 0, resolve: null, waveT: -1, jumpT: -1 };
 })();
 
 function charWalk(points, speed) {
@@ -442,7 +465,11 @@ function updateChar(dt, t) {
   let dy = CH.yawT - CH.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   CH.g.rotation.y += dy * Math.min(1, dt * 12);
   // limbs
-  const w = CH.walking ? 1 : 0;
+  const w = CH.walking || CH.manual ? 1 : 0;
+  if (CH.party > 0) {
+    if (t < CH.party) { CH.bodyMat.color.setHSL((t * 0.6) % 1, 0.8, 0.7); CH.bodyMat.emissive.setHSL((t * 0.6) % 1, 0.9, 0.25); if (CH.jumpT < 0 && !w) CH.jumpT = t; }
+    else { CH.party = -1; CH.bodyMat.color.setHex(0xeeeaff); CH.bodyMat.emissive.setHex(0x000000); }
+  }
   CH.phase += dt * (CH.walking ? CH.speed * 0.75 + 6 : 2);
   const sw = Math.sin(CH.phase) * 0.75 * w;
   CH.legL.rotation.x = sw; CH.legR.rotation.x = -sw;
@@ -684,12 +711,13 @@ function setCamGoal(snap = false) {
 }
 function updateCamera(dt) {
   if (mode === 'map') { if (!REDUCED && !dragging && mapSpin) mapAz += dt * 0.035; camD.az = mapAz; }
+  if (mode === 'explore') { camD.target.copy(CH.root.position); camD.target.y = 1.4; camD.el = THREE.MathUtils.degToRad(isMob() ? 52 : 46); camD.dist = isMob() ? 40 : 38; }
   if (mode === 'travel') {
     camD.target.copy(CH.root.position); camD.el = THREE.MathUtils.degToRad(48); camD.dist = isMob() ? 58 : 50;
     if (P.I) camD.az = P.I.a;
   }
   if (mode === 'island') applyIslandShot();
-  const k = REDUCED ? 1 : 1 - Math.exp(-dt * (mode === 'travel' ? 2.4 : mode === 'island' ? 2.1 : 2.8));
+  const k = REDUCED ? 1 : 1 - Math.exp(-dt * (mode === 'travel' ? 2.4 : mode === 'island' ? 2.1 : mode === 'explore' ? 4 : 2.8));
   cam.target.lerp(camD.target, k);
   let da = camD.az - cam.az; da = Math.atan2(Math.sin(da), Math.cos(da)); cam.az += da * k;
   cam.el += (camD.el - cam.el) * k; cam.dist += (camD.dist - cam.dist) * k;
@@ -898,6 +926,7 @@ async function goTo(i, animate = true) {
 function finish() {
   P.finished = true; P.playing = false; P.stepDone = true; P.shot = { type: 'wide' }; P.focus = null;
   ensureMarkers(); updateCtrl(); bubble(Ug('bubble.done')); showFinale(true);
+  if (P.sc && !prog.w.includes(P.sc.id)) { prog.w.push(P.sc.id); saveProg(); renderLevels(); if (prog.w.length >= SC.length) secretFound('all'); }
   charFace(P.I.u); charJump();
 }
 function showFinal() {
@@ -958,8 +987,9 @@ const numOf = (sc) => String(SC.indexOf(sc) + 1).padStart(2, '0');
 const isFree = (s) => /бесплатно|free/i.test(s);
 
 function renderLevels() {
-  levelsEl.innerHTML = `<button type="button" class="lv lv-map" data-go="" aria-label="${esc(Ug('lv.map'))}" ${mode === 'map' ? 'aria-current="true"' : ''}>${ICON_MAP}</button>`
-    + SC.map((sc, i) => `<button type="button" class="lv" data-go="${sc.id}" style="--cc:${CATS[sc.cat].color}" title="${esc(T(sc.title))}" aria-label="${esc(T(sc.title))}" ${P.sc === sc && mode !== 'map' ? 'aria-current="true"' : ''}>${svg(sc.icon)}<span>${i + 1}</span></button>`).join('');
+  levelsEl.innerHTML = `<button type="button" class="lv lv-map" data-go="" aria-label="${esc(Ug('lv.map'))}" title="${esc(Ug('lv.map'))}" ${mode === 'map' ? 'aria-current="true"' : ''}>${ICON_MAP}</button>`
+    + `<button type="button" class="lv lv-ex" data-go="explore" aria-label="${esc(Ug('ex.lv'))}" title="${esc(Ug('ex.lv'))}" ${mode === 'explore' ? 'aria-current="true"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></svg><span class="cnt">${prog.c.length}/${CRYS_TOTAL}</span></button>`
+    + SC.map((sc, i) => `<button type="button" class="lv${prog.w.includes(sc.id) ? ' seen' : ''}" data-go="${sc.id}" style="--cc:${CATS[sc.cat].color}" title="${esc(T(sc.title))}" aria-label="${esc(T(sc.title))}" ${P.sc === sc && (mode === 'island' || mode === 'travel') ? 'aria-current="true"' : ''}>${svg(sc.icon)}<span>${i + 1}</span></button>`).join('');
 }
 
 function renderMapHUD() {
@@ -970,7 +1000,7 @@ function renderMapHUD() {
     <h1>${Ug('map.title')}</h1><p class="lead">${Ug('map.lead')}</p>
     <div class="goals" role="group"><button type="button" class="chip" data-goal="all" aria-pressed="${goal === 'all'}">${U('goals.all')}</button>${Object.entries(CATS).map(([k, c]) => `<button type="button" class="chip" data-goal="${k}" style="--cc:${c.color}" aria-pressed="${goal === k}"><span class="pip"></span>${T(c.goal)}</button>`).join('')}</div>`;
   hudPanel.hidden = true;
-  hudCtrl.innerHTML = `<div class="ctrl map-ctrl"><span class="hint">${Ug('map.hint')}</span><button type="button" class="button primary small" data-go="${SC[0].id}">${Ug('map.start')}</button></div>`;
+  hudCtrl.innerHTML = `<div class="ctrl map-ctrl"><span class="hint">${Ug('map.hint')}</span><span class="map-btns"><button type="button" class="button small ex-btn" data-go="explore">${Ug('ex.btn')}</button><button type="button" class="button primary small" data-go="${SC[0].id}">${Ug('map.start')}</button></span></div>`;
   below.innerHTML = Object.entries(CATS).map(([k, c]) => {
     const items = SC.filter((s) => s.cat === k);
     return `<section class="cat" style="--cc:${c.color}"><div class="cat-h"><span class="pip"></span><h2>${T(c.name)}</h2><small>${items.length}</small></div>
@@ -1052,6 +1082,16 @@ async function route(initial = false) {
   P.run++; P.playing = false; clearTokens(); showFinale(false); P.focus = null;
   if (!initial) camReset();
   const to2d = $('#to2d'); if (to2d) to2d.href = '/scenarios-2d.html' + location.hash;
+  if (id === 'explore') {
+    if (P.I) resetIsland(P.I);
+    mode = 'explore'; P.sc = null; P.I = null;
+    if (initial) { charTeleport(V(0, 0, HUB_WALK)); }
+    renderExploreHUD();
+    bubble(Ug('ex.bubble')); setTimeout(() => { if (mode === 'explore' && bubbleText === Ug('ex.bubble')) bubble(''); }, 3500);
+    requestAnimationFrame(() => setCamGoal(initial));
+    if (!initial) scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   if (!sc) {
     if (P.I) resetIsland(P.I);
     mode = 'map'; P.sc = null; P.I = null;
@@ -1090,6 +1130,309 @@ async function route(initial = false) {
   if (!initial) scrollTo({ top: 0, behavior: 'smooth' });
   restart(!REDUCED);
 }
+
+/* ================= free walk: crystals and secrets ================= */
+const SAVE_KEY = 'gf4u-world-v1';
+/* Bonus shown when every crystal is found. Leave null for no bonus, or e.g.
+   { code: 'WORLD10', text: ['Скидка 10% на первый заказ', '10% off your first order'] } */
+const REWARD = null;
+const prog = (() => { try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); return { c: j.c || [], s: j.s || [], w: j.w || [] }; } catch (e) { return { c: [], s: [], w: [] }; } })();
+function saveProg() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(prog)); } catch (e) {} }
+
+const FACTS = {
+  'portal-energy': ['Перевод на кошелёк без USDT требует около 131 000 энергии — примерно вдвое больше, чем на кошелёк, где USDT уже есть.', 'A transfer to a wallet without USDT needs about 131,000 Energy — roughly twice as much as to a wallet that already holds USDT.'],
+  'service-wallet': ['Энергия от сервисного кошелька приходит на тот адрес, с которого пришли TRX. Поэтому отправлять нужно со своего кошелька, а не с биржи.', 'Energy from the service wallet goes to the address the TRX came from — so send from your own wallet, not from an exchange.'],
+  'auto-energy': ['Auto Energy пополняет энергию сразу после перевода. TRX на кошельке нужен только на bandwidth.', 'Auto Energy refills right after each transfer. You only need TRX on the wallet for bandwidth.'],
+  'calculator': ['Без энергии сеть TRON сжигает 6.4–13 TRX за один перевод USDT.', 'Without Energy, TRON burns 6.4–13 TRX on every USDT transfer.'],
+  'sanctions': ['Базовая проверка на санкции бесплатна: адрес сверяется со списками США (OFAC), ЕС и Израиля.', 'The basic sanctions check is free: the address is matched against US (OFAC), EU and Israeli lists.'],
+  'aml': ['AML-отчёт показывает, откуда пришли деньги и куда уходили — например, через миксер.', 'An AML report shows where money came from and where it went — for example, through a mixer.'],
+  'transfer-api': ['Если получатель под санкциями, API отвечает STOP: ничего не делегируется и не списывается.', 'If the recipient is sanctioned, the API answers STOP: nothing is delegated or charged.'],
+  'webhooks': ['Вебхук приходит только после подтверждения перевода в сети — без ложных срабатываний.', 'A webhook arrives only after the transfer is confirmed on-chain — no false alarms.'],
+  'statements': ['В PDF-выписке видны контрагент и назначение платежа — как в банковской выписке.', 'A PDF statement shows the counterparty and payment purpose — just like a bank statement.'],
+  'sub-rental': ['На своём сервисном кошельке цену задаёте вы, а разница с себестоимостью остаётся у вас.', 'On your own service wallet you set the price, and the margin over the cost stays with you.'],
+  'referral': ['Пользователь, пришедший по вашей ссылке, закрепляется за вами — до 8% с его заказов энергии.', 'A user who signs up with your link stays linked to you — up to 8% of their Energy orders.'],
+  hub: ['Энергия — ресурс сети TRON. Её можно арендовать, чтобы не сжигать TRX на комиссии.', 'Energy is a TRON network resource. Renting it means you do not burn TRX on fees.'],
+};
+const SECRETS = {
+  core: { name: ['Сердце мира', 'Heart of the world'], hint: ['Главный кристалл любит внимание.', 'The big crystal loves attention.'], text: ['Вы раскрутили главный кристалл GasFree4you!', 'You spun up the GasFree4you core!'] },
+  konami: { name: ['Код из 80-х', 'Code from the 80s'], hint: ['↑ ↑ ↓ ↓ … классика игр.', '↑ ↑ ↓ ↓ … a gaming classic.'], text: ['Режим вечеринки включён!', 'Party mode on!'] },
+  all: { name: ['Знаток сервиса', 'Service expert'], hint: ['Досмотрите все 11 сценариев до конца.', 'Watch all 11 scenarios to the end.'], text: ['Вы посмотрели все сценарии GasFree4you.', 'You watched every GasFree4you scenario.'] },
+};
+const JOKES = [['Я не сжигаю TRX — я арендую энергию!', 'I never burn TRX — I rent Energy!'], ['Проверил кошелёк на санкции? Это бесплатно 😉', 'Checked the wallet for sanctions? It’s free 😉'], ['Щекотно!', 'That tickles!'], ['131 000 энергии — и я готов к любому переводу.', '131,000 Energy and I’m ready for any transfer.'], ['Ищите кристаллы — они светятся!', 'Look for crystals — they glow!'], ['Bandwidth — это тоже ресурс. Мелочь, а приятно.', 'Bandwidth is a resource too. Small, but it counts.']];
+
+const CRYS = [];
+let CRYS_TOTAL = 12;
+function makeCrystal(id, p, color, gold) {
+  const g = new THREE.Group(); g.position.copy(p);
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshStandardMaterial({ color: gold ? 0xffe08a : color, emissive: gold ? GOLD : color, emissiveIntensity: 1.6, flatShading: true, roughness: 0.2, metalness: 0.4 }));
+  m.scale.y = 1.5; m.position.y = 1.3; g.add(m);
+  const gl = glow(gold ? GOLD : color, 2.8, 0.75); gl.position.y = 1.3; g.add(gl);
+  const ring = groundGlow(gold ? GOLD : color, 2.4, 0.4); ring.position.y = 0.05; g.add(ring);
+  scene.add(g);
+  const c = { id, g, m, p: p.clone(), color: gold ? GOLD : color, found: prog.c.includes(id) };
+  g.visible = !c.found; CRYS.push(c); return c;
+}
+function initCrystals() {
+  const rels = [2.3, -2.3, 1.7, -1.7, 2.7, -2.7, 1.2, -1.2, 0.6, -0.6, 0];
+  ISL.forEach((I) => {
+    const order = rels.map((_, k) => rels[(k + I.i * 3) % rels.length]);
+    let spot = null;
+    for (const rel of order) {
+      const a = I.a + rel; const p = V(I.P.x + Math.cos(a) * (ISL_R - 2.4), 0, I.P.z + Math.sin(a) * (ISL_R - 2.4));
+      if (Object.values(I.st).every((st) => Math.hypot(st.pos.x - p.x, st.pos.z - p.z) > 3.2)) { spot = p; break; }
+    }
+    makeCrystal(I.sc.id, spot || I.P.clone().addScaledVector(I.u, -(ISL_R - 3)), I.color, false);
+  });
+  makeCrystal('hub', V(0, 0, -7.4), GOLD, true);
+  CRYS_TOTAL = CRYS.length;
+}
+
+/* particles: bursts and confetti */
+const PARTS = [];
+function burst(p, colors, n = 26, power = 6) {
+  if (REDUCED) return;
+  for (let i = 0; i < n; i++) {
+    const col = colors[i % colors.length];
+    const sp = glow(col, 0.55 + Math.random() * 0.4, 1); sp.position.copy(p);
+    const a = Math.random() * Math.PI * 2, up = 0.5 + Math.random();
+    const v = V(Math.cos(a) * (0.4 + Math.random()) * power * 0.6, up * power, Math.sin(a) * (0.4 + Math.random()) * power * 0.6);
+    scene.add(sp); PARTS.push({ sp, v, life: 1 + Math.random() * 0.6 });
+  }
+}
+function updateParts(dt) {
+  for (let i = PARTS.length - 1; i >= 0; i--) {
+    const q = PARTS[i]; q.life -= dt; q.v.y -= 9 * dt; q.sp.position.addScaledVector(q.v, dt);
+    q.sp.material.opacity = Math.max(0, Math.min(1, q.life));
+    if (q.life <= 0) { q.sp.removeFromParent(); q.sp.material.dispose(); PARTS.splice(i, 1); }
+  }
+}
+const CONFETTI = [0xff5d73, 0xffc35a, 0x57e8a6, 0x4fc3ff, 0xc3adff, 0x8b7dff];
+
+/* toasts */
+const toastEl = document.createElement('div'); toastEl.className = 'toasts'; vp.appendChild(toastEl);
+function toast(head, text, color) {
+  const t = document.createElement('div'); t.className = 'toast'; if (color) t.style.setProperty('--tc', color);
+  t.innerHTML = `<b>${esc(head)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
+  toastEl.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 500); }, 6500);
+  while (toastEl.children.length > 3) toastEl.firstChild.remove();
+}
+const hexCss = (h) => '#' + h.toString(16).padStart(6, '0');
+
+function collect(c) {
+  if (c.found) return;
+  c.found = true; c.g.visible = false;
+  if (!prog.c.includes(c.id)) { prog.c.push(c.id); saveProg(); }
+  burst(c.p.clone().add(V(0, 1.3, 0)), [c.color, 0xffffff], 30, 6);
+  const I = ISL.get(c.id);
+  toast(fill(Ug('ex.found'), { n: prog.c.length, t: CRYS_TOTAL }) + (I ? ' — ' + T(I.sc.short) : ''), T(FACTS[c.id]), hexCss(c.color));
+  charJump();
+  updateProgressUI();
+  if (prog.c.length >= CRYS_TOTAL) setTimeout(showCert, 1400);
+}
+function secretFound(id) {
+  const first = !prog.s.includes(id);
+  if (first) { prog.s.push(id); saveProg(); }
+  burst(CH.root.position.clone().add(V(0, 3, 0)), CONFETTI, 70, 8);
+  if (first) toast(Ug('ex.secret') + ' · ' + T(SECRETS[id].name), T(SECRETS[id].text), '#ffc35a');
+  updateProgressUI();
+}
+
+/* certificate */
+const certEl = document.createElement('div'); certEl.className = 'cert'; certEl.hidden = true; vp.appendChild(certEl);
+function showCert() {
+  const rw = REWARD ? `<div class="cert-rw"><span>${esc(T(REWARD.text))}</span>${REWARD.code ? `<code>${esc(REWARD.code)}</code><button type="button" class="button small" data-copy="${esc(REWARD.code)}">${U('copy')}</button>` : ''}</div>` : '';
+  certEl.innerHTML = `<div class="cert-in"><div class="cert-ic">🏆</div><div class="cert-badge">${Ug('ex.cert.badge')}</div><h3>${Ug('ex.cert.t')}</h3><p>${Ug('ex.cert.d')}</p>
+    <div class="cert-stats"><span>⚡ ${prog.c.length}/${CRYS_TOTAL}</span><span>🔒 ${prog.s.length}/${Object.keys(SECRETS).length}</span></div>${rw}
+    <div class="cert-btns"><a class="button primary" href="${PORTAL}world_cert" target="_blank" rel="noopener">${U('nav.cta')} →</a><button type="button" class="button cert-x">${Ug('ex.close')}</button></div></div>`;
+  certEl.hidden = false;
+  burst(CH.root.position.clone().add(V(0, 3, 0)), CONFETTI, 120, 10);
+  CH.party = clockT + 5;
+}
+certEl.addEventListener('click', (e) => {
+  if (e.target.closest('.cert-x') || e.target === certEl) { certEl.hidden = true; return; }
+  const cp = e.target.closest('[data-copy]'); if (cp && navigator.clipboard) navigator.clipboard.writeText(cp.dataset.copy).then(() => { cp.textContent = U('copied'); }, () => {});
+});
+
+/* walking rules */
+function walkable(p) {
+  const d = Math.hypot(p.x, p.z);
+  if (d < HUB_R - 0.9) return d > 4;
+  for (const I of ISL.values()) {
+    const dd = Math.hypot(p.x - I.P.x, p.z - I.P.z);
+    if (dd < ISL_R - 0.9) return Object.values(I.st).every((st) => Math.hypot(st.pos.x - p.x, st.pos.z - p.z) > 2);
+  }
+  for (const I of ISL.values()) {
+    const along = p.x * I.u.x + p.z * I.u.z, lat = Math.abs(p.x * I.r.x + p.z * I.r.z);
+    if (along > HUB_R - 1.5 && along < RING - ISL_R + 1.5 && lat < 1.2) return true;
+  }
+  return false;
+}
+function planPathPoint(pt) {
+  const from = CH.root.position.clone(); const pts = [from];
+  const zf = zoneOf(from), zt = zoneOf(pt);
+  const same = (zf.type === 'hub' && zt.type === 'hub') || (zf.I && zt.I && zf.I === zt.I);
+  if (same) { pts.push(pt); return pts; }
+  let aFrom;
+  if (zf.type === 'island') { pts.push(entryOf(zf.I)); pts.push(zf.I.u.clone().multiplyScalar(HUB_WALK)); aFrom = zf.I.a; }
+  else if (zf.type === 'bridge') { pts.push(zf.I.u.clone().multiplyScalar(HUB_WALK)); aFrom = zf.I.a; }
+  else { aFrom = Math.atan2(from.z, from.x); pts.push(V(Math.cos(aFrom) * HUB_WALK, 0, Math.sin(aFrom) * HUB_WALK)); }
+  const aTo = zt.type === 'hub' ? Math.atan2(pt.z, pt.x) : zt.I.a;
+  let dA = aTo - aFrom; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+  const n = Math.max(1, Math.ceil(Math.abs(dA) / 0.22));
+  for (let k = 1; k <= n; k++) { const a = aFrom + (dA * k) / n; pts.push(V(Math.cos(a) * HUB_WALK, 0, Math.sin(a) * HUB_WALK)); }
+  if (zt.type === 'island') pts.push(entryOf(zt.I));
+  pts.push(pt);
+  return pts;
+}
+function walkToClick(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(WALK.concat(TOPS), false)[0]; if (!hit) return;
+  const p = hit.point.clone(); p.y = 0;
+  if (!walkable(p)) { // step back towards the guide until walkable
+    const d = CH.root.position.clone().sub(p); for (let k = 0; k < 12 && !walkable(p); k++) p.addScaledVector(d, 0.08);
+    if (!walkable(p)) return;
+  }
+  charWalk(planPathPoint(p), 11);
+  burst(p.clone().add(V(0, 0.3, 0)), [0xffffff], 8, 2);
+}
+
+/* special clicks: the core (secret) and the guide (jokes) */
+let coreClicks = [], jokeIdx = 0;
+const CORE_HIT = [HUB.core];
+function clickSpecial(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (ray.intersectObject(CH.g, true).length) { bubble(T(JOKES[jokeIdx++ % JOKES.length])); charWave(); setTimeout(() => { if (mode !== 'island') bubble(''); }, 2600); return true; }
+  if (mode !== 'island' && ray.intersectObjects(CORE_HIT, false).length) {
+    const now = clockT; coreClicks = coreClicks.filter((x) => now - x < 3); coreClicks.push(now);
+    HUB.boost = Math.min(6, (HUB.boost || 0) + 1.2);
+    burst(HUB.core.position.clone(), [ACC, 0xffffff], 10, 4);
+    if (coreClicks.length >= 5) { coreClicks = []; HUB.boost = 14; secretFound('core'); }
+    return true;
+  }
+  return false;
+}
+const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
+let konamiBuf = [];
+document.addEventListener('keydown', (e) => {
+  konamiBuf.push(e.key.toLowerCase()); konamiBuf = konamiBuf.slice(-KONAMI.length);
+  if (konamiBuf.join() === KONAMI.join()) { konamiBuf = []; CH.party = clockT + 9; secretFound('konami'); }
+});
+
+/* input: keys and joystick */
+const KEYS = new Set();
+const MOVE_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'ц', 'ф', 'ы', 'в'];
+document.addEventListener('keydown', (e) => {
+  if (mode !== 'explore' || e.altKey || e.ctrlKey || e.metaKey) return;
+  const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'input' || tag === 'textarea') return;
+  const k = e.key.toLowerCase(); if (MOVE_KEYS.includes(k)) { KEYS.add(k); e.preventDefault(); }
+});
+document.addEventListener('keyup', (e) => KEYS.delete(e.key.toLowerCase()));
+addEventListener('blur', () => KEYS.clear());
+const joyEl = document.createElement('div'); joyEl.className = 'joy'; joyEl.innerHTML = '<i></i>'; vp.appendChild(joyEl);
+const JOY = { x: 0, y: 0, id: null };
+joyEl.addEventListener('pointerdown', (e) => { JOY.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); });
+joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === JOY.id) joyMove(e); });
+const joyEnd = (e) => { if (e.pointerId !== JOY.id) return; JOY.id = null; JOY.x = JOY.y = 0; joyEl.firstChild.style.transform = ''; };
+joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+function joyMove(e) {
+  const r = joyEl.getBoundingClientRect(); const R0 = r.width / 2;
+  let dx = e.clientX - (r.left + R0), dy = e.clientY - (r.top + R0); const l = Math.hypot(dx, dy);
+  if (l > R0) { dx *= R0 / l; dy *= R0 / l; }
+  JOY.x = dx / R0; JOY.y = -dy / R0;
+  joyEl.firstChild.style.transform = `translate(${dx}px,${dy}px)`;
+}
+
+let lastZone = '';
+/* near a bridge mouth, steer the guide onto the bridge instead of stopping at the edge */
+function bridgeAssist(pos, dir, stepLen) {
+  for (const I of ISL.values()) {
+    const along = pos.x * I.u.x + pos.z * I.u.z, lat = pos.x * I.r.x + pos.z * I.r.z;
+    const outward = dir.x * I.u.x + dir.z * I.u.z;
+    const nearHub = along > HUB_R - 4 && along < HUB_R + 1.5 && outward > 0.3;
+    const islandEnd = RING - ISL_R;
+    const nearIsl = along > islandEnd - 2 && along < islandEnd + 3 && outward < -0.3;
+    if ((nearHub || nearIsl) && Math.abs(lat) < 3.6) {
+      const n = pos.clone().addScaledVector(I.r, -Math.sign(lat) * Math.min(Math.abs(lat), stepLen * 0.9)).addScaledVector(I.u, Math.sign(outward) * stepLen * 0.6);
+      if (walkable(n)) { pos.copy(n); return true; }
+    }
+  }
+  return false;
+}
+function updateExplore(dt) {
+  CH.manual = false;
+  CRYS.forEach((c) => { if (!c.found) { c.m.rotation.y += dt * 1.6; c.m.position.y = 1.3 + Math.sin(clockT * 2 + c.p.x) * 0.25; } });
+  if (mode !== 'explore') return;
+  let ix = JOY.x, iy = JOY.y;
+  if (KEYS.has('w') || KEYS.has('ц') || KEYS.has('arrowup')) iy += 1;
+  if (KEYS.has('s') || KEYS.has('ы') || KEYS.has('arrowdown')) iy -= 1;
+  if (KEYS.has('a') || KEYS.has('ф') || KEYS.has('arrowleft')) ix -= 1;
+  if (KEYS.has('d') || KEYS.has('в') || KEYS.has('arrowright')) ix += 1;
+  const len = Math.hypot(ix, iy);
+  if (len > 0.08) {
+    if (CH.walking) charTeleport(CH.root.position.clone());
+    const az = cam.az + camUserS.az; const f = V(-Math.cos(az), 0, -Math.sin(az)); const rr = V(-f.z, 0, f.x);
+    const dir = f.multiplyScalar(iy).addScaledVector(rr, ix).normalize();
+    const sp = 10 * Math.min(1, len); const step = dir.clone().multiplyScalar(sp * dt);
+    const pos = CH.root.position; const n = pos.clone().add(step);
+    if (walkable(n)) pos.copy(n);
+    else if (!bridgeAssist(pos, dir, sp * dt)) { const nx = pos.clone(); nx.x += step.x; if (walkable(nx)) pos.copy(nx); else { const nz = pos.clone(); nz.z += step.z; if (walkable(nz)) pos.copy(nz); } }
+    CH.yawT = Math.atan2(dir.x, dir.z); CH.manual = true; CH.speed = sp;
+  }
+  const cp = CH.root.position;
+  CRYS.forEach((c) => { if (!c.found && Math.hypot(c.p.x - cp.x, c.p.z - cp.z) < 2.4) collect(c); });
+  const z = zoneOf(cp); const key = z.type === 'island' ? z.I.sc.id : '';
+  if (key !== lastZone) { lastZone = key; renderExploreCtrl(); }
+}
+
+/* explore HUD */
+function progressHTML() {
+  const crys = CRYS.map((c) => {
+    const I = ISL.get(c.id); const name = I ? T(I.sc.short) : 'GasFree4you';
+    return c.found
+      ? `<li class="got" style="--tc:${hexCss(c.color)}"><span class="g">⚡</span><div><b>${esc(name)}</b><small>${esc(T(FACTS[c.id]))}</small></div></li>`
+      : `<li><span class="g">?</span><div><b>???</b><small>${esc(I ? fill(Ug('ex.where'), { t: name }) : Ug('ex.hubwhere'))}</small></div></li>`;
+  }).join('');
+  const sec = Object.entries(SECRETS).map(([k, v]) => prog.s.includes(k)
+    ? `<li class="got" style="--tc:#ffc35a"><span class="g">★</span><div><b>${esc(T(v.name))}</b><small>${esc(T(v.text))}</small></div></li>`
+    : `<li><span class="g">🔒</span><div><b>???</b><small>${esc(T(v.hint))}</small></div></li>`).join('');
+  return `<div class="ex-prog"><h4>${Ug('ex.crystals')} <span>${prog.c.length} / ${CRYS_TOTAL}</span></h4><div class="bar"><i style="width:${(prog.c.length / CRYS_TOTAL) * 100}%"></i></div><ul>${crys}</ul>
+    <h4>${Ug('ex.secrets')} <span>${prog.s.length} / ${Object.keys(SECRETS).length}</span></h4><ul>${sec}</ul>
+    <button type="button" class="button small ex-reset">${Ug('ex.reset')}</button></div>`;
+}
+function renderExploreCtrl() {
+  if (mode !== 'explore') return;
+  const z = zoneOf(CH.root.position);
+  const here = z.type === 'island' ? z.I : null;
+  hudCtrl.innerHTML = `<div class="ctrl map-ctrl ex-ctrl"><span class="ex-cnt">⚡ <b>${prog.c.length}/${CRYS_TOTAL}</b> · 🔒 <b>${prog.s.length}/${Object.keys(SECRETS).length}</b></span>
+    <span class="hint">${here ? fill(Ug('ex.here'), { t: T(here.sc.short) }) : Ug('ex.walkhint')}</span>
+    ${here ? `<button type="button" class="button primary small" data-go="${here.sc.id}">${Ug('ex.watch')}</button>` : ''}</div>`;
+}
+function renderExploreHUD() {
+  document.title = `${T(G['ex.lv'])} — GasFree4you`;
+  game.dataset.mode = 'explore'; game.style.removeProperty('--cc');
+  const touch = matchMedia('(pointer: coarse)').matches;
+  hudTop.innerHTML = `<a class="hud-back" href="#">${Ug('hud.back')}</a><div class="eyebrow" style="margin-top:14px"><span class="dot"></span>${Ug('ex.eyebrow')}</div>
+    <h1>${Ug('ex.title')}</h1><p class="lead">${Ug(touch ? 'ex.lead.touch' : 'ex.lead')}</p>`;
+  hudPanel.hidden = false; hudPanel.innerHTML = progressHTML();
+  lastZone = '__'; renderExploreCtrl();
+  below.className = 'wrap below'; below.innerHTML = `<p class="to2d"><a href="#">${Ug('hud.back')}</a></p>`;
+  renderLevels();
+}
+function updateProgressUI() {
+  if (mode === 'explore') { hudPanel.innerHTML = progressHTML(); renderExploreCtrl(); }
+  renderLevels();
+}
+hudPanel.addEventListener('click', (e) => {
+  if (!e.target.closest('.ex-reset')) return;
+  prog.c = []; prog.s = []; saveProg();
+  CRYS.forEach((c) => { c.found = false; c.g.visible = true; });
+  updateProgressUI();
+});
 
 /* ================= events ================= */
 game.addEventListener('click', (e) => {
@@ -1147,7 +1490,11 @@ addEventListener('pointercancel', (e) => { endPtr(e); if (!PTR.size) dragging = 
 addEventListener('pointerup', (e) => {
   endPtr(e);
   if (!dragging || PTR.size) return; dragging = false;
-  if (moved < 8 && e.target === canvas) { const id = pick(e); if (id && !(mode === 'island' && P.I && P.I.sc.id === id)) go(id); }
+  if (moved < 8 && e.target === canvas) {
+    if (clickSpecial(e)) return;
+    if (mode === 'explore') { walkToClick(e); return; }
+    const id = pick(e); if (id && !(mode === 'island' && P.I && P.I.sc.id === id)) go(id);
+  }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (PTR.has(e.pointerId)) PTR.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1269,7 +1616,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!visible || document.hidden) return;
   clockT += dt;
-  HUB.core.rotation.y += dt * 0.6; HUB.r1.rotation.x = Math.PI / 2 + Math.sin(clockT * 0.5) * 0.4; HUB.r1.rotation.y += dt * 0.5;
+  if (HUB.boost > 0) HUB.boost = Math.max(0, HUB.boost - dt * 2.5);
+  HUB.core.rotation.y += dt * (0.6 + (HUB.boost || 0) * 1.6); HUB.r1.rotation.x = Math.PI / 2 + Math.sin(clockT * 0.5) * 0.4; HUB.r1.rotation.y += dt * 0.5;
   HUB.r2.rotation.x = Math.PI / 2.3 + Math.cos(clockT * 0.4) * 0.3; HUB.r2.rotation.z += dt * 0.35;
   HUB.core.position.y = 6.2 + Math.sin(clockT * 1.3) * 0.35;
   HUB.gl.material.opacity = 0.45 + Math.sin(clockT * 1.6) * 0.12;
@@ -1279,15 +1627,19 @@ function frame(now) {
   updateSparks(dt);
   updateFireflies(clockT);
   updateStations(dt, clockT);
+  updateExplore(dt);
+  updateParts(dt);
   updateCamera(dt);
   renderer.render(scene, camera);
   updateLabels();
 }
 
+if (new URLSearchParams(location.search).has('debug')) window.__w = { CH, walkable, zoneOf, ISL, cam, camUserS, CRYS };
 /* ================= boot ================= */
 applyStatic();
 renderCamCtl();
 ISL.forEach((I) => buildContent(I));
+initCrystals();
 buildIslandLabels();
 resize();
 window.addEventListener('hashchange', () => route(false));
