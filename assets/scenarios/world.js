@@ -330,16 +330,18 @@ function buildContent(I) {
     const ring = new THREE.Mesh(tor(1.52, 0.07, 6, 40), ringMat); ring.rotation.x = Math.PI / 2; ring.position.y = 0.36; g.add(ring);
     const gg = groundGlow(cc, 6, 0); gg.position.y = 0.04; g.add(gg);
     const m = model(kind, cc); m.position.y = 0.2; g.add(m);
+    const beam = new THREE.Mesh(geo('beam', () => new THREE.CylinderGeometry(0.9, 1.55, 6.5, 24, 1, true)), new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 3.25; g.add(beam);
     if (kind === 'core') m.scale.setScalar(1.15);
     g.scale.setScalar(1.3);
     content.add(g);
     const el = document.createElement('div'); el.className = 'lb slb';
     const sub = n.sub ? Sx(evalF(n.sub, I.sel)) : '';
-    el.innerHTML = `<div class="in"><b>${esc(Sx(evalF(n.label, I.sel)))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${n.meter ? '<div class="meter"><i></i></div>' : ''}<div class="nbadge"></div></div>`;
+    el.innerHTML = `<div class="in"><b><span class="ico">${svg(kind)}</span>${esc(Sx(evalF(n.label, I.sel)))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${n.meter ? '<div class="meter"><i></i></div>' : ''}<div class="nbadge"></div></div>`;
     const anchor = p.clone().addScaledVector(I.u, 1.75);
     const L = addLabel(el, () => anchor, () => mode === 'island' && P.I === I, true);
     const spot = p.clone().addScaledVector(I.r, 2.55).addScaledVector(I.u, 0.8);
-    I.st[n.id] = { g, m, ring, ringMat, gg, L, el, pos: p, spot, pulseT: -1, kind };
+    I.st[n.id] = { g, m, ring, ringMat, gg, L, el, pos: p, spot, pulseT: -1, kind, beam };
   });
   // grass and glowing flowers, kept away from the stations
   const grassCol = new THREE.Color(cc).lerp(new THREE.Color(0x1a2a2a), 0.65).getHex();
@@ -371,7 +373,7 @@ function buildContent(I) {
     const mat = new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: 0.22, depthWrite: false });
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.075, 5, false), mat);
     content.add(tube);
-    I.edges.set(k, { tube, mat, hot: 0 });
+    I.edges.set(k, { tube, mat, hot: 0, curve, from: m[1] });
   });
   I.vars = vars;
 }
@@ -534,10 +536,15 @@ function fly(I, a, b, kind, label, id) {
   const L = addLabel(el, () => mesh.position.clone().add(V(0, 0.85, 0)), () => true);
   const k = [a, b].sort().join('|'); const E = I.edges.get(k); if (E) E.hot = 1;
   return new Promise((res) => {
-    TOK.add({ mesh, L, curve, t0: performance.now(), dur: FLY_MS, color: TOK_HEX[kind] ?? ACC, kind, res, E, spin: Math.random() * 6 });
+    const chev = [];
+    if (E && !REDUCED) for (let c = 0; c < 3; c++) {
+      const ch = new THREE.Mesh(geo('chev', () => { const gg = new THREE.ConeGeometry(0.34, 0.75, 3); gg.rotateX(Math.PI / 2); return gg; }), new THREE.MeshBasicMaterial({ color: TOK_HEX[kind] ?? ACC, transparent: true, opacity: 0, depthWrite: false }));
+      ch.scale.y = 0.45; scene.add(ch); chev.push(ch);
+    }
+    TOK.add({ mesh, L, curve, t0: performance.now(), dur: FLY_MS, color: TOK_HEX[kind] ?? ACC, kind, res, E, spin: Math.random() * 6, chev, fwd: E ? E.from === a : true });
   }).then(() => { if (id !== P.run) throw CANCEL; pulse(b); });
 }
-function clearTokens() { TOK.forEach((tk) => { tk.mesh.removeFromParent(); removeLabel(tk.L); if (tk.E) tk.E.hot = 0; tk.res(); }); TOK.clear(); }
+function clearTokens() { TOK.forEach((tk) => { tk.mesh.removeFromParent(); tk.chev.forEach((c) => c.removeFromParent()); removeLabel(tk.L); if (tk.E) tk.E.hot = 0; tk.res(); }); TOK.clear(); }
 function updateTokens(now, dt) {
   TOK.forEach((tk) => {
     const k = Math.min(1, (now - tk.t0) / tk.dur);
@@ -546,7 +553,13 @@ function updateTokens(now, dt) {
     tk.spin += dt * 6; tk.mesh.rotation.y = tk.spin;
     const s = k < 0.12 ? k / 0.12 : k > 0.9 ? (1 - k) / 0.1 : 1; tk.mesh.scale.setScalar(0.4 + 0.6 * s);
     if (Math.random() < 0.7) spawnTrail(tk.mesh.position, tk.color);
-    if (k >= 1) { tk.mesh.removeFromParent(); removeLabel(tk.L); TOK.delete(tk); if (tk.E) tk.E.hot = 0.6; tk.res(); }
+    tk.chev.forEach((ch, c) => {
+      const u = (((now - tk.t0) / 950) + c / 3) % 1; const tt = tk.fwd ? u : 1 - u;
+      tk.E.curve.getPoint(tt, ch.position); ch.position.y = 0.3;
+      tk.E.curve.getPoint(Math.min(1, Math.max(0, tt + (tk.fwd ? 0.03 : -0.03))), tmpC); tmpC.y = 0.3; ch.lookAt(tmpC);
+      ch.material.opacity = Math.sin(u * Math.PI) * 0.95;
+    });
+    if (k >= 1) { tk.mesh.removeFromParent(); tk.chev.forEach((c) => c.removeFromParent()); removeLabel(tk.L); TOK.delete(tk); if (tk.E) tk.E.hot = 0.6; tk.res(); }
   });
   TRAIL.forEach((o) => { if (o.life > 0) { o.life -= dt * 1.8; o.s.material.opacity = Math.max(0, o.life * 0.55); o.s.scale.setScalar(0.25 + o.life * 0.5); if (o.life <= 0) o.s.visible = false; } });
 }
@@ -572,6 +585,7 @@ function updateFireflies(t) {
   FF.pts.geometry.attributes.position.needsUpdate = true;
 }
 
+const tmpC = V();
 /* ---------------- bridge sparks ---------------- */
 const SPARKS = [];
 if (!REDUCED) {
@@ -622,7 +636,12 @@ const WIDE = { target: V(), az: 0, el: 0.8, dist: 40 };
 function applyIslandShot() {
   const I = P.I; if (!I) return;
   const sh = P.shot; const mob = isMob();
-  if (!sh || sh.type !== 'focus' || !sh.pts.length || REDUCED) { camD.target.copy(WIDE.target); camD.az = WIDE.az; camD.el = WIDE.el; camD.dist = WIDE.dist; return; }
+  camD.oy = VH / 2 - (RECT.y + RECT.h / 2);
+  if (!sh || sh.type !== 'focus' || !sh.pts.length || REDUCED) {
+    camD.target.copy(WIDE.target); camD.az = WIDE.az; camD.el = WIDE.el; camD.dist = WIDE.dist;
+    if (finaleOn) { camD.dist = WIDE.fdist; camD.oy = WIDE.foy; }
+    return;
+  }
   let r0 = 1e9, r1 = -1e9, u0 = 1e9, u1 = -1e9;
   const take = (p) => { const dx = p.x - I.P.x, dz = p.z - I.P.z; const a = dx * I.r.x + dz * I.r.z, b = dx * I.u.x + dz * I.u.z; r0 = Math.min(r0, a); r1 = Math.max(r1, a); u0 = Math.min(u0, b); u1 = Math.max(u1, b); };
   sh.pts.forEach(take); take(CH.root.position);
@@ -643,6 +662,10 @@ function setCamGoal(snap = false) {
     WIDE.target.copy(I.P).addScaledVector(I.u, mob ? 0.6 : 0.9);
     WIDE.az = I.a; WIDE.el = THREE.MathUtils.degToRad(mob ? 56 : 42);
     WIDE.dist = fitDist(mob ? 10 : 14.2, mob ? 12.8 : 12, 3.5, WIDE.el, rect);
+    const fh = (finaleEl.offsetHeight || (mob ? 170 : 150)) + 16;
+    const r2 = { ...rect, h: Math.max(220, rect.h - fh * 0.55) };
+    WIDE.fdist = Math.min(WIDE.dist * 1.18, fitDist(mob ? 10 : 14.2, mob ? 12.8 : 12, 3.5, WIDE.el, r2)); WIDE.foy = VH / 2 - (r2.y + r2.h / 2);
+    placeFinale();
     applyIslandShot();
   }
   if (snap) Object.assign(cam, { az: camD.az, el: camD.el, dist: camD.dist, ox: camD.ox, oy: camD.oy }), cam.target.copy(camD.target);
@@ -702,7 +725,32 @@ function buildIslandLabels() {
   if (ILB.hub) removeLabel(ILB.hub);
   ILB.hub = addLabel(hub, () => V(0, 11.5, 0), () => mode === 'map');
 }
-labelsEl.addEventListener('click', (e) => { const b = e.target.closest('.ilb'); if (b) go(b.dataset.id); });
+labelsEl.addEventListener('click', (e) => {
+  const b = e.target.closest('.ilb'); if (b) { go(b.dataset.id); return; }
+  const mk = e.target.closest('.mk'); if (mk && mode === 'island') { P.playing = false; goTo(Number(mk.dataset.step)); }
+});
+let MK = []; let mkKey = '';
+function firstMove(step) { for (const f of step.fx) { if (f[0] === 'move') return f; if (f[0] === 'par') return f[1][0]; } return null; }
+function ensureMarkers() {
+  const I = P.I; if (!I) return;
+  const key = I.content.uuid + '|' + P.steps.length + '|' + getLang() + '|' + P.sc.id;
+  if (key === mkKey) return; mkKey = key;
+  MK.forEach((L) => removeLabel(L)); MK = [];
+  const used = new Map(); const TS = [0.5, 0.3, 0.7, 0.18, 0.82];
+  P.steps.forEach((step, i) => {
+    const m = firstMove(step); let p;
+    if (m) {
+      const k = [m[1], m[2]].sort().join('|'); const E = I.edges.get(k); const n = used.get(k) || 0; used.set(k, n + 1);
+      p = E ? E.curve.getPoint(TS[n % TS.length]) : I.st[m[1]].pos.clone();
+    } else { const a = actorOf(step); p = I.st[a].pos.clone().addScaledVector(I.r, -2.6); }
+    p.y = 0.6;
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'lb mk'; el.dataset.step = i;
+    el.setAttribute('aria-label', `${U('ctrl.step')} ${i + 1}`);
+    el.innerHTML = `<span class="in">${i + 1}</span>`;
+    const L = addLabel(el, () => p, () => mode === 'island' && P.I === I && (P.finished || i < P.i || (i === P.i && P.stepDone)), true);
+    MK.push(L);
+  });
+}
 
 /* bubble over the guide */
 const bubbleEl = document.createElement('div'); bubbleEl.className = 'lb bub'; bubbleEl.innerHTML = '<div class="in"></div>';
@@ -752,6 +800,11 @@ function updateStations(dt, t) {
       if (s.pulseT >= 0) { const k = (t - s.pulseT) / 0.6; if (k > 1) s.pulseT = -1; else sc = 1 + Math.sin(k * Math.PI) * 0.18; }
       s.m.scale.setScalar((s.kind === 'core' ? 1.15 : 1) * sc);
     });
+    if (I === P.I) Object.entries(I.st).forEach(([id, s]) => {
+      const on = mode === 'island' && P.focus && P.focus.has(id);
+      s.beam.material.opacity += ((on ? 0.13 + Math.sin(t * 3) * 0.03 : 0) - s.beam.material.opacity) * Math.min(1, dt * 5);
+      s.el.classList.toggle('dim', !!(P.focus && !on));
+    });
     I.edges.forEach((E) => { const target = E.hot ? 0.95 : 0.22; E.mat.opacity += (target - E.mat.opacity) * Math.min(1, dt * 4); if (E.hot && E.hot < 1) E.hot = Math.max(0, E.hot - dt * 0.8); });
     const dim = goal !== 'all' && I.sc.cat !== goal;
     I.base.rimMat.emissiveIntensity = (hover === I.sc.id ? 2.6 : dim ? 0.25 : 1.2) + Math.sin(t * 2 + I.i) * 0.15;
@@ -760,7 +813,8 @@ function updateStations(dt, t) {
 
 /* ================= scenario playback ================= */
 const CANCEL = Symbol('cancel');
-const P = { sc: null, I: null, sel: {}, vars: {}, steps: [], i: 0, playing: false, finished: false, stepDone: false, run: 0, shot: null };
+const P = { sc: null, I: null, sel: {}, vars: {}, steps: [], i: 0, playing: false, finished: false, stepDone: false, run: 0, shot: null, focus: null };
+const holdFor = (step) => Math.min(4600, Math.max(2300, 1300 + 30 * S(step.d).length));
 const S = (x) => fill(T(x), P.vars);
 let mode = 'map';
 let goal = 'all';
@@ -773,7 +827,7 @@ function shotFor(step) {
   const walk = (f) => { if (f[0] === 'move') { ids.add(f[1]); ids.add(f[2]); } else if (f[0] === 'par') f[1].forEach(walk); else if (['badge', 'state', 'pulse', 'meter'].includes(f[0])) ids.add(f[1]); };
   step.fx.forEach(walk);
   const a = actorOf(step); if (a) ids.add(a);
-  return { type: 'focus', pts: [...ids].map((id) => P.I.st[id]?.pos).filter(Boolean) };
+  return { type: 'focus', ids, pts: [...ids].map((id) => P.I.st[id]?.pos).filter(Boolean) };
 }
 function actorOf(step) {
   for (const f of step.fx) {
@@ -811,9 +865,10 @@ async function goTo(i, animate = true) {
   P.finished = false; P.stepDone = false;
   clearTokens(); resetIsland(P.I);
   for (let j = 0; j < P.i; j++) P.steps[j].fx.forEach((f) => runFx(f, false, id));
+  ensureMarkers(); showFinale(false);
+  P.shot = shotFor(P.steps[P.i]); P.focus = P.shot.ids;
   updateCtrl();
-  bubble(S(P.steps[P.i].t), S(P.steps[P.i].d));
-  P.shot = shotFor(P.steps[P.i]);
+  bubble('');
   try {
     const anim = animate && !REDUCED;
     await walkToActor(P.steps[P.i], anim, id);
@@ -822,12 +877,12 @@ async function goTo(i, animate = true) {
     P.stepDone = true;
     if (P.i === P.steps.length - 1) { await sleep(anim ? 500 : 0, id); finish(); return; }
     updateCtrl();
-    if (P.playing) { await sleep(HOLD_MS, id); if (P.playing) goTo(P.i + 1); }
+    if (P.playing) { const h = holdFor(P.steps[P.i]); holdBar(h); await sleep(h, id); if (P.playing) goTo(P.i + 1); }
   } catch (e) { if (e !== CANCEL) throw e; }
 }
 function finish() {
-  P.finished = true; P.playing = false; P.stepDone = true; P.shot = { type: 'wide' };
-  updateCtrl(); bubble(Ug('bubble.done'));
+  P.finished = true; P.playing = false; P.stepDone = true; P.shot = { type: 'wide' }; P.focus = null;
+  ensureMarkers(); updateCtrl(); bubble(Ug('bubble.done')); showFinale(true);
   charFace(P.I.u); charJump();
 }
 function showFinal() {
@@ -842,6 +897,32 @@ function restart(autoplay) {
   if (REDUCED && !autoplay) { showFinal(); return; }
   goTo(0, true);
 }
+function holdBar(ms) {
+  const b = $('#hold'); if (!b) return;
+  b.style.transition = 'none'; b.style.width = '0%'; void b.offsetWidth;
+  if (ms) { b.style.transition = `width ${ms}ms linear`; b.style.width = '100%'; }
+}
+const finaleEl = document.createElement('div'); finaleEl.className = 'finale'; finaleEl.hidden = true; vp.appendChild(finaleEl);
+let finaleOn = false;
+function placeFinale() {
+  if (!finaleOn) return;
+  finaleEl.style.left = (RECT.x + RECT.w / 2) + 'px'; finaleEl.style.top = (RECT.y + RECT.h - 10) + 'px';
+}
+function showFinale(on) {
+  finaleOn = !!on && mode === 'island' && !!P.sc;
+  finaleEl.hidden = !finaleOn;
+  if (!finaleOn) return;
+  const r = P.sc.result; const cells = typeof r.cells === 'function' ? r.cells(P.sel) : r.cells;
+  const ext = /^https?:/.test(P.sc.cta.href) ? 'target="_blank" rel="noopener"' : '';
+  finaleEl.innerHTML = `<button type="button" class="fx-x" aria-label="×">×</button><div class="fh"><span class="fok">✓</span>${U('res.title')} · ${esc(T(P.sc.short))}</div>
+    <div class="fcells">${cells.map(([k, v, tone]) => `<div class="fcell ${fill(tone || '', P.vars).replace('ok', 'good')}"><small>${S(k)}</small><b>${S(v)}</b></div>`).join('')}</div>
+    <div class="fbtns"><a class="button primary small" href="${P.sc.cta.href}" ${ext}>${T(P.sc.cta.label)} →</a><button type="button" class="button small fx-replay">${U('ctrl.replay')}</button></div>`;
+  placeFinale();
+}
+finaleEl.addEventListener('click', (e) => {
+  if (e.target.closest('.fx-x')) { showFinale(false); return; }
+  if (e.target.closest('.fx-replay')) restart(true);
+});
 function stepNext() { if (P.i >= P.steps.length - 1) showFinal(); else goTo(P.i + 1); }
 function togglePlay() {
   if (mode !== 'island') return;
@@ -900,7 +981,7 @@ function renderScenarioHUD() {
     ${sc.opts ? `<div class="opts">${sc.opts.map((o) => `<div class="opt"><span class="opt-l">${T(o.label)}</span><div class="seg" role="group" aria-label="${esc(T(o.label))}">${o.options.map((op) => `<button type="button" data-opt="${o.key}" data-val="${op.id}" aria-pressed="${P.sel[o.key] === op.id}">${T(op.label)}</button>`).join('')}</div></div>`).join('')}</div>` : ''}`;
   hudPanel.hidden = false;
   hudPanel.innerHTML = '<ol class="steps" id="steps"></ol><div class="result" id="result"></div>';
-  hudCtrl.innerHTML = `<div class="ctrl"><div class="ctrl-cap"><span class="cnum" id="cnum"></span><span class="ctit" id="ctit"></span></div>
+  hudCtrl.innerHTML = `<div class="hold"><i id="hold"></i></div><div class="ctrl"><div class="ctrl-cap"><span class="cnum" id="cnum"></span><div class="ctxt"><b class="ctit" id="ctit"></b><span class="cdet" id="cdet"></span></div></div>
     <div class="ctrl-btns"><button type="button" class="ib" id="bPrev" aria-label="${U('ctrl.prev')}">${IC_PREV}</button><button type="button" class="ib play" id="bPlay"></button><button type="button" class="ib" id="bNext" aria-label="${U('ctrl.next')}">${IC_NEXT}</button><button type="button" class="ib" id="bReplay" aria-label="${U('ctrl.replay')}">${IC_REPLAY}</button></div></div>
     <div class="progress"><i id="prog"></i></div>`;
   const idx = SC.indexOf(sc); const prev = SC[idx - 1], next = SC[idx + 1];
@@ -929,6 +1010,9 @@ function updateCtrl() {
   const shown = Math.min(P.i, n - 1);
   $('#cnum').textContent = trav ? '…' : P.finished ? '✓' : `${U('ctrl.step')} ${shown + 1} ${U('ctrl.of')} ${n}`;
   $('#ctit').textContent = trav ? Ug('travel') : P.finished ? T(P.sc.title) : S(P.steps[shown].t);
+  $('#cdet').textContent = trav ? '' : P.finished ? S(P.sc.result.note) : S(P.steps[shown].d);
+  if (!P.playing || P.finished || !P.stepDone) holdBar(0);
+  MK.forEach((L, j) => L.el.classList.toggle('cur', j === P.i && !P.finished));
   $('#prog').style.width = (trav ? 0 : P.finished ? 100 : ((shown + (P.stepDone ? 1 : 0.5)) / n) * 100) + '%';
   $('#result').classList.toggle('lit', P.finished);
   const play = $('#bPlay');
@@ -950,7 +1034,7 @@ async function route(initial = false) {
   const seq = ++routeSeq;
   const id = decodeURIComponent(location.hash.slice(1));
   const sc = SC.find((s) => s.id === id);
-  P.run++; P.playing = false; clearTokens();
+  P.run++; P.playing = false; clearTokens(); showFinale(false); P.focus = null;
   const to2d = $('#to2d'); if (to2d) to2d.href = '/scenarios-2d.html' + location.hash;
   if (!sc) {
     if (P.I) resetIsland(P.I);
