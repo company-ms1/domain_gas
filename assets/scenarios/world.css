@@ -1,0 +1,127 @@
+/* 3D world layout — loaded after scenarios.css (shared tokens, buttons, steps, result, cards) */
+body.world::before{display:none}
+.game{position:relative;height:calc(100svh - 66px);min-height:640px;overflow:hidden;background:radial-gradient(70% 60% at 55% 45%,#1d1846 0%,#11102a 45%,#0b0b1a 80%);border-bottom:1px solid var(--line)}
+.vp{position:absolute;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y;outline:none}
+#cv:active{cursor:grabbing}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.lb{position:absolute;left:0;top:0;will-change:transform}
+
+/* station labels */
+.slb .in{transform:translate(-50%,4px);display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;white-space:nowrap}
+.slb b{font-size:12.5px;font-weight:600;color:#ecebf4;text-shadow:0 1px 6px #000,0 0 14px #0b0b1a}
+.slb small{font:10px/1.3 var(--mono);color:#b9b8d8;text-shadow:0 1px 6px #000}
+.slb.on b{color:#fff}
+.slb.ok b{color:var(--mint)}
+.slb.stop b{color:var(--red)}
+.slb .meter{width:58px;height:5px;margin-top:2px;background:#ffffff1c}
+.slb .nbadge{position:static;transform:translateY(-3px);margin-top:4px;box-shadow:0 4px 18px -6px #000}
+.slb .nbadge.show{transform:none}
+.slb .nbadge:empty{display:none}
+
+/* token labels */
+.tlb .in{transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;padding:3px 9px 3px 3px;border-radius:999px;font:600 11px var(--mono);white-space:nowrap;background:#0b0b1ae6;border:1px solid currentColor;box-shadow:0 0 20px -4px currentColor}
+.tlb i{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:800;color:#0b0b1a;background:currentColor;flex:none}
+.tlb i svg{width:11px;height:11px}
+.tlb span{color:#fff}
+
+/* island labels on the map */
+.ilb{pointer-events:auto;background:none;border:0;padding:0;cursor:pointer;color:inherit}
+.ilb .in{transform:translate(-50%,-100%);display:flex;align-items:flex-start;gap:8px;padding:5px 12px 5px 5px;border-radius:14px;background:#0f0f26d9;border:1px solid color-mix(in srgb,var(--cc) 45%,transparent);box-shadow:0 8px 30px -12px #000;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:border-color .2s,background .2s,opacity .3s}
+.ilb .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11px var(--mono);color:#0b0b1a;background:var(--cc);flex:none}
+.ilb .t{display:grid;text-align:left;padding-top:2px}
+.ilb b{font-size:12.5px;font-weight:600;white-space:nowrap;color:#ecebf4}
+.ilb small{display:none;font-size:12px;line-height:1.45;color:var(--muted);max-width:230px;white-space:normal;margin-top:3px}
+.ilb:hover .in,.ilb.hot .in,.ilb:focus-visible .in{border-color:var(--cc);background:#16163a}
+.ilb:hover small,.ilb.hot small,.ilb:focus-visible small{display:block}
+.ilb:hover,.ilb.hot,.ilb:focus-visible{z-index:3}
+.ilb:focus-visible{outline:none}
+.ilb.dim .in{opacity:.3}
+.hlb .in{transform:translate(-50%,-100%);font:600 11px var(--mono);letter-spacing:1.5px;text-transform:uppercase;color:#d9d4ff;padding:4px 10px;border-radius:999px;background:#8b7dff26;border:1px solid #8b7dff66}
+
+/* speech bubble over the guide */
+.bub .in{transform:translate(-50%,-100%);max-width:230px;padding:7px 12px;border-radius:14px;background:#f4f2ff;color:#16133a;font-size:12.5px;font-weight:600;line-height:1.35;text-align:center;box-shadow:0 10px 30px -10px #000;position:relative;width:max-content}
+.bub .in::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#f4f2ff;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.bub.pop .in{animation:bubPop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bubPop{from{transform:translate(-50%,-100%) scale(.6);opacity:0}}
+
+/* HUD: top-left */
+.hud-top{position:absolute;left:28px;top:24px;width:min(500px,calc(100% - 440px));z-index:5;pointer-events:none;text-shadow:0 2px 16px #0b0b1a}
+.hud-top>*{pointer-events:auto}
+.game[data-mode="map"] .hud-top{width:min(430px,40%)}
+.hud-top h1{font-size:clamp(28px,3vw,44px);margin:12px 0 10px;line-height:1.08}
+.hud-top .lead{font-size:15.5px;color:#cfcee2}
+.hud-top .goals{margin:18px 0 0}
+.hud-top .goals .chip{background:#0f0f26cc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hud-back{display:inline-flex;font-size:13px;color:var(--muted);padding:6px 12px;border:1px solid var(--line2);border-radius:999px;background:#0f0f26cc;text-shadow:none}
+.hud-back:hover{color:#fff;border-color:var(--acc)}
+.hud-top .s-kicker{display:flex;gap:10px;margin-top:14px;font:11px var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--cc)}
+.hud-top .s-kicker .pos{color:var(--faint)}
+.game[data-mode="island"] .hud-top h1{font-size:clamp(24px,2.3vw,34px);margin:6px 0 6px}
+.hud-top .s-tag{font-size:14.5px;color:#d3d2e6;margin:0;line-height:1.5}
+.hud-top .meta{margin-top:10px}
+.hud-top .meta span{background:#0f0f26cc;text-shadow:none}
+.hud-top .opts{margin:12px 0 0;gap:8px 16px}
+.hud-top .seg{background:#0f0f26d9;text-shadow:none}
+.hud-top .opt-l{font-size:12.5px}
+
+/* HUD: right panel */
+.hud-panel{position:absolute;right:20px;top:20px;bottom:92px;width:360px;overflow:auto;z-index:5;border:1px solid var(--line);border-radius:20px;background:#11112bdd;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:8px;scrollbar-width:thin}
+.hud-panel .steps .sd{max-height:0}
+.hud-panel .steps li.active .sd{max-height:140px}
+
+/* HUD: controls */
+.hud-ctrl{position:absolute;left:24px;right:396px;bottom:84px;z-index:5;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0c0c20e6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.game[data-mode="map"] .hud-ctrl{right:auto;max-width:640px}
+.hud-ctrl .ctrl{border-top:0;background:transparent}
+.map-ctrl{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.map-ctrl .hint{font-size:13.5px;color:var(--muted)}
+.hud-ctrl .ib:disabled{opacity:.3}
+
+/* HUD: level bar */
+.levels{position:absolute;left:0;right:0;bottom:12px;z-index:5;display:flex;justify-content:center;gap:8px;padding:0 20px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.levels::-webkit-scrollbar{display:none}
+.lv{position:relative;flex:none;width:52px;height:52px;border-radius:15px;display:grid;place-items:center;cursor:pointer;color:var(--cc,#d9d4ff);background:#11112be6;border:1px solid color-mix(in srgb,var(--cc,#8b7dff) 40%,transparent);transition:transform .2s,background .2s,box-shadow .2s}
+.lv svg{width:22px;height:22px}
+.lv span{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;font:600 10px/18px var(--mono);color:#0b0b1a;background:var(--cc);text-align:center}
+.lv:hover{transform:translateY(-3px);background:color-mix(in srgb,var(--cc,#8b7dff) 16%,#11112b)}
+.lv[aria-current="true"]{background:color-mix(in srgb,var(--cc,#8b7dff) 26%,#11112b);box-shadow:0 0 0 2px var(--cc,#8b7dff),0 0 30px -4px var(--cc,#8b7dff);transform:translateY(-3px)}
+.lv-map{--cc:#b3a9ff;margin-right:10px}
+
+/* below the game */
+.below{padding:36px 40px 60px}
+.below.cats{display:grid;gap:30px;margin:0 auto}
+.to2d{font-size:13.5px;color:var(--muted);margin:18px 0 0}
+.to2d a{color:var(--acc)}
+.below .extra{margin-top:0}
+
+/* ---------- tablet & phone: stack the HUD around the canvas ---------- */
+@media (max-width:900px){
+  .game{height:auto;min-height:0;overflow:visible;display:flex;flex-direction:column;border-bottom:0}
+  .hud-top{position:static;order:1;width:auto!important;padding:20px 16px 12px}
+  .vp{position:relative;order:2;height:62svh;min-height:400px;max-height:620px}
+  .hud-ctrl{position:static;order:3;margin:10px 16px 0;right:auto}
+  .game[data-mode="map"] .hud-ctrl{max-width:none}
+  .levels{position:static;order:4;justify-content:flex-start;padding:12px 16px 4px}
+  .hud-panel{position:static;order:5;width:auto;margin:12px 16px 0;max-height:none;overflow:visible;backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--surface)}
+  .below{padding:24px 16px 50px}
+  .map-ctrl{flex-wrap:wrap}
+}
+@media (max-width:720px){
+  .hud-top h1{font-size:28px}
+  .game[data-mode="island"] .hud-top h1{font-size:24px}
+  .hud-top .lead{font-size:14.5px}
+  .lv{width:44px;height:44px;border-radius:13px}
+  .lv svg{width:19px;height:19px}
+  .slb b{font-size:11px}
+  .slb small{font-size:9px}
+  .slb .nbadge{font-size:9.5px;padding:2px 7px}
+  .tlb .in{font-size:10px}
+  .bub .in{font-size:11.5px;max-width:180px;padding:6px 10px}
+  .ilb b{font-size:11px}
+  .ilb .n{width:19px;height:19px;font-size:10px}
+  .ilb .in{padding:3px 9px 3px 3px;gap:6px}
+}
+@media (min-width:901px){
+  .game::after{content:"";position:absolute;left:0;top:0;width:62%;height:58%;background:radial-gradient(ellipse at 0 0,#0b0b1af2 0%,#0b0b1ab3 38%,transparent 72%);pointer-events:none;z-index:4}
+}

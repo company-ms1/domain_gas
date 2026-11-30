@@ -4,28 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Сценарии работы с GasFree4you — интерактивная карта сервиса</title>
-<meta name="description" content="11 сценариев работы с GasFree4you в коротких анимированных схемах: энергия для переводов USDT, проверки на санкции и AML, API, вебхуки, выписки и заработок.">
+<meta name="description" content="Интерактивный 3D-мир GasFree4you: гид проводит по 11 сценариям — энергия для переводов USDT, проверки на санкции и AML, API, вебхуки, выписки и заработок.">
 <link rel="canonical" href="https://www.gasfree4you.com/scenarios">
 <link rel="icon" href="/favicon.ico?v=stingray-1" sizes="16x16 32x32 48x48 64x64">
 <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=stingray-1">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=stingray-1">
 <meta name="theme-color" content="#0b0b1a">
-<meta property="og:title" content="Сценарии работы с GasFree4you">
-<meta property="og:description" content="Каждая функция сервиса — короткая анимированная схема: кто участвует, что куда идёт и что вы получаете в итоге.">
+<meta property="og:title" content="Мир GasFree4you — прогуляйтесь по процессам">
+<meta property="og:description" content="Гид проводит по 11 сценариям сервиса: кто участвует, что куда летит и что вы получаете в итоге.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/scenarios/scenarios.css?v=2">
-<script type="module" src="/assets/scenarios/scenarios.js?v=3"></script>
+<link rel="stylesheet" href="/assets/scenarios/scenarios.css?v=3">
+<link rel="stylesheet" href="/assets/scenarios/world.css?v=1">
+<script type="module" src="/assets/scenarios/world.js?v=1"></script>
 </head>
-<body>
+<body class="world">
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top">
   <div class="wrap nav">
     <a class="brand" href="/">GasFree4you <span>●</span><small data-i18n="nav.badge">СЦЕНАРИИ</small></a>
     <div class="nav-right">
-      <a class="nav-link" href="#" data-i18n="nav.map">Карта</a>
+      <a class="nav-link" id="to2d" href="/scenarios-2d.html" data-i18n="nav.2d">2D-схема</a>
       <a class="nav-link" href="/" data-i18n="nav.home">Главная</a>
       <div class="lang" role="group" aria-label="Language">
         <button type="button" data-lang="ru">RU</button>
@@ -37,27 +38,18 @@
 </header>
 
 <main id="main">
-  <!-- map of all scenarios -->
-  <div id="hub">
-    <section class="wrap hub-hero">
-      <div class="eyebrow"><span class="dot"></span><span data-i18n="hub.eyebrow">11 сценариев · каждый за 20 секунд</span></div>
-      <h1 data-i18n="hub.title">Что можно сделать с GasFree4you — <em>показываем, а не рассказываем</em></h1>
-      <p class="lead" data-i18n="hub.lead">Каждая функция — короткая анимированная схема: кто участвует, что куда идёт и что вы получаете в итоге. Выберите функцию на карте или по цели.</p>
-      <div class="goals" id="goals" role="group"></div>
-      <div class="map" id="map"></div>
-      <div class="cats" id="cats"></div>
-    </section>
-  </div>
-
-  <!-- one scenario -->
-  <div id="scn" hidden>
-    <div class="wrap scn">
-      <nav class="side" id="side" aria-label="Scenarios"></nav>
-      <div id="scn-main"></div>
+  <section class="game" id="game" data-mode="map">
+    <div class="vp" id="vp">
+      <canvas id="cv" aria-hidden="true"></canvas>
+      <div class="labels" id="labels"></div>
     </div>
-  </div>
-
-  <noscript><div class="wrap" style="padding:40px 0">Включите JavaScript, чтобы увидеть анимированные сценарии. · Enable JavaScript to see the animated scenarios.</div></noscript>
+    <div class="hud-top" id="hudTop"></div>
+    <aside class="hud-panel" id="hudPanel" hidden></aside>
+    <div class="hud-ctrl" id="hudCtrl"></div>
+    <nav class="levels" id="levels" aria-label="Worlds"></nav>
+  </section>
+  <div class="wrap below" id="below"></div>
+  <noscript><div class="wrap" style="padding:40px 0">Включите JavaScript, чтобы увидеть сценарии. · Enable JavaScript to see the scenarios. <a href="/scenarios-2d.html">2D</a></div></noscript>
 </main>
 
 <footer>
